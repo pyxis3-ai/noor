@@ -210,7 +210,7 @@ def _run_batches(state, stop, texts, label, start, persist):
             logger.info("Indexed %s %d/%d", label, done, total)
     return True
 
-def _index_quran(state, stop):
+def _index_quran(state, stop, build=True):
     db = state.db
     df = state.df_verses
     total = len(df)
@@ -230,6 +230,8 @@ def _index_quran(state, stop):
     start = db.execute("SELECT COUNT(*) FROM quran_vec").fetchone()[0]
     if start >= total:
         state.quran_ready = True
+        return
+    if not build:
         return
 
     ar = df[COL_AR].astype(str).to_numpy()
@@ -280,12 +282,14 @@ def _download_hadith(stop):
             )
     return records
 
-def _index_hadith(state, stop):
+def _index_hadith(state, stop, build=True):
     db = state.db
     target = db.execute("SELECT value FROM meta WHERE key='hadith_total'").fetchone()
     count = db.execute("SELECT COUNT(*) FROM hadith_vec").fetchone()[0]
     if target and count >= int(target[0]):
         state.hadith_ready = True
+        return
+    if not build:
         return
 
     logger.info("Downloading hadith collections")
@@ -394,9 +398,14 @@ async def lifespan(app: FastAPI):
             logger.exception("search warm-up failed")
 
     stop = threading.Event()
+    _index_quran(s, stop, build=False)
+    _index_hadith(s, stop, build=False)
+    indexed = s.quran_ready and s.hadith_ready
     thread = threading.Thread(target=_warm_and_index, args=(s, stop), daemon=True)
     thread.start()
-    logger.info("API ready, indexing in background")
+    if indexed:
+        thread.join()
+    logger.info("API ready" if indexed else "API ready, indexing in background")
 
     yield
 
@@ -888,6 +897,12 @@ def get_surah(surah_no: int, request: Request):
     }
 
 if __name__ == "__main__":
+    import socket
+
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    sock = socket.socket()
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    sock.bind(("0.0.0.0", 8000))
+    uvicorn.Server(uvicorn.Config(app)).run(sockets=[sock])

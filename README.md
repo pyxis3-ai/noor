@@ -47,7 +47,7 @@ python main.py
 # Frontend served via nginx at http://localhost:3000 (see nginx.conf)
 ```
 
-`NOOR_DATA_DIR` defaults to `/config`. `prepare_dataset.py` builds the Quran CSV there from [quran-json](https://github.com/risan/quran-json) (Saheeh International translation, CC-BY-SA 4.0); Hadith collections are fetched from a CDN on first run.
+`NOOR_DATA_DIR` defaults to `/config`. The embedding model downloads into its `models/` on the first start and loads from there afterwards without contacting Hugging Face. `prepare_dataset.py` builds the Quran CSV there from [quran-json](https://github.com/risan/quran-json) (Saheeh International translation, CC-BY-SA 4.0); Hadith collections are fetched from a CDN on first run.
 
 ## Architecture notes
 

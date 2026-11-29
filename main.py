@@ -355,12 +355,14 @@ def _index_all(state, stop):
 async def lifespan(app: FastAPI):
     logger.info("Starting Noor")
     os.makedirs(DATA_DIR, exist_ok=True)
-    os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", MODELS_DIR)
-    os.environ.setdefault("HF_HOME", os.path.join(MODELS_DIR, "huggingface"))
+    os.environ.setdefault("HF_HUB_CACHE", MODELS_DIR)
 
     from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(MODEL_NAME)
+    try:
+        model = SentenceTransformer(MODEL_NAME, local_files_only=True)
+    except OSError:
+        model = SentenceTransformer(MODEL_NAME)
     logger.info("Model loaded (%dd)", EMBED_DIM)
 
     db = _connect()

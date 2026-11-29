@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import base64
 import io
 import json
@@ -12,8 +11,7 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from contextlib import asynccontextmanager
-from functools import lru_cache
-from typing import Optional
+from functools import cache, lru_cache
 
 import numpy as np
 import pandas as pd
@@ -21,8 +19,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("noor")
+logger.setLevel(logging.INFO)
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
 EMBED_DIM = 384
@@ -126,7 +125,7 @@ def _vec_search(db, vec_table, meta_table, id_col, columns, query_emb, limit):
 class SearchQuery(BaseModel):
     query: str
     limit: int = Field(10, ge=1, le=50)
-    surah_filter: Optional[int] = Field(None, ge=1, le=114)
+    surah_filter: int | None = Field(None, ge=1, le=114)
     similarity_threshold: float = Field(0.3, ge=0.0, le=1.0)
 
 class CountQuery(BaseModel):
@@ -332,7 +331,7 @@ def _index_hadith(state, stop, build=True):
         state.hadith_ready = True
         logger.info("Hadith index complete (%d)", total)
 
-@lru_cache(maxsize=None)
+@cache
 def _data_file(name):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", name), encoding="utf-8") as f:
         return json.load(f)
@@ -356,6 +355,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Noor")
     os.makedirs(DATA_DIR, exist_ok=True)
     os.environ.setdefault("HF_HUB_CACHE", MODELS_DIR)
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 
     from sentence_transformers import SentenceTransformer
 
@@ -575,7 +575,7 @@ def _quran_api(path):
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return json.loads(resp.read())
-    except Exception as e:
+    except (OSError, ValueError) as e:
         logger.error("quran.com %s: %s", path, e)
         return None
 
@@ -806,7 +806,7 @@ def surah_analytics(request: Request):
     sizes = df.groupby(COL_SURAH).size()
     return {
         "total_surahs": int(sizes.size),
-        "total_verses": int(len(df)),
+        "total_verses": len(df),
         "average_verses_per_surah": round(len(df) / sizes.size, 1),
         "longest_surah": {"number": int(sizes.idxmax()), "verses": int(sizes.max())},
     }
@@ -855,7 +855,7 @@ def theme_clusters(request: Request):
                 keywords = list(vec.get_feature_names_out()[:5])
             except ValueError:
                 keywords = ["mixed"]
-            themes[int(cid)] = {"keywords": keywords, "size": int(len(members))}
+            themes[int(cid)] = {"keywords": keywords, "size": len(members)}
         s.cache["themes"] = themes
     return {"themes": s.cache["themes"]}
 
@@ -891,7 +891,7 @@ def get_surah(surah_no: int, request: Request):
         raise HTTPException(status_code=404, detail=f"Surah {surah_no} not found")
     return {
         "surah": surah_no,
-        "total_verses": int(len(verses)),
+        "total_verses": len(verses),
         "verses": [
             {"ayah": int(r[COL_AYAH]), "text": r[COL_AR], "translation": r[COL_EN]}
             for _, r in verses.iterrows()
@@ -899,10 +899,13 @@ def get_surah(surah_no: int, request: Request):
     }
 
 if __name__ == "__main__":
+    import signal
     import socket
+    import sys
 
     import uvicorn
 
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     sock = socket.socket()
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)

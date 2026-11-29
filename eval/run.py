@@ -6,11 +6,9 @@ import urllib.request
 BASE = os.environ.get("NOOR_URL", "https://noor.pyxis3.ai").rstrip("/")
 HERE = os.path.dirname(__file__)
 
-
 def get(path, timeout=30):
     with urllib.request.urlopen(BASE + path, timeout=timeout) as r:
         return json.loads(r.read())
-
 
 def post(path, body, timeout=30):
     req = urllib.request.Request(
@@ -22,11 +20,9 @@ def post(path, body, timeout=30):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
-
 def search(q, limit=10):
     d = post("/api/search", {"query": q, "limit": limit, "similarity_threshold": 0.0})
     return [f"{x['surah']}:{x['ayah']}" for x in d.get("results", [])]
-
 
 def score(cases):
     r1 = r5 = r10 = mrr = 0
@@ -43,7 +39,6 @@ def score(cases):
     print(
         f"  Recall@1={r1 / n:.0%}  @5={r5 / n:.0%}  @10={r10 / n:.0%}  MRR={mrr / n:.3f}  (n={n})"
     )
-
 
 print(f"=== Noor retrieval eval @ {BASE} ===")
 print("\n[curated: query -> expected verse]")

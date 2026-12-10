@@ -9,14 +9,14 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.1",
-    "tailwindcss": "^4.3.1",
-    "prettier": "^3.10.1"
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "prettier": "^3.10.2"
   },
   "dependencies": {
-    "@fontsource/amiri": "^5.2.8",
-    "@fontsource/cormorant-garamond": "^5.2.11",
-    "@fontsource/inter": "^5.2.8",
-    "vue": "^3.5.38"
+    "@fontsource/amiri": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "vue": "^3.5.47"
   }
 }

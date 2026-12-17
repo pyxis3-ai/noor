@@ -1,16 +1,21 @@
-#let (title, arabic, english) = sys.inputs
-#let gold = rgb("#a07d2c")
-#let margin = 60pt
+#let (title, arabic, english, shape, theme) = sys.inputs
+#let palette = (
+  light: (paper: "#f6f1e7", ink: "#2a251d", soft: "#6f6657", gold: "#a07d2c"),
+  dark: (paper: "#14120c", ink: "#ece4d3", soft: "#b3a892", gold: "#d9b56b"),
+).at(theme)
+#let gold = rgb(palette.gold)
+#let wide = shape == "wide"
+#let margin = if wide { 60pt } else { 90pt }
 
 #set page(
-  width: 1200pt,
-  height: 630pt,
+  width: if wide { 1200pt } else { 1080pt },
+  height: if wide { 630pt } else { auto },
   margin: margin,
-  fill: rgb("#f6f1e7"),
+  fill: rgb(palette.paper),
   background: rect(width: 100% - 40pt, height: 100% - 40pt, stroke: 2pt + gold.transparentize(60%)),
 )
 #set align(center)
-#set text(font: ("Inter", "Amiri"), fill: rgb("#6f6657"))
+#set text(font: ("Inter", "Amiri"), fill: rgb(palette.soft))
 
 #let shorten(body, share) = {
   let words = body.split()
@@ -24,7 +29,7 @@
       font: "Amiri",
       weight: 700,
       size: 60pt * scale,
-      fill: rgb("#2a251d"),
+      fill: rgb(palette.ink),
       lang: "ar",
       top-edge: "ascender",
       bottom-edge: "descender",
@@ -45,10 +50,15 @@
   block(height: area.height, align(horizon, verse(scale, share)))
 })
 
+#let complete = layout(area => {
+  let height = measure(verse(1, 1), width: area.width).height
+  block(height: calc.max(height, 793pt), align(horizon, verse(1, 1)))
+})
+
 #grid(
-  rows: (auto, 1fr, auto),
-  row-gutter: 12pt,
+  rows: (auto, if wide { 1fr } else { auto }, auto),
+  row-gutter: if wide { 12pt } else { 30pt },
   text(size: 32pt, weight: 600, fill: gold, title),
-  fitted,
+  if wide { fitted } else { complete },
   text(font: "Amiri", size: 36pt, weight: 700, fill: gold)[نور],
 )

@@ -427,6 +427,7 @@
       <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="shareOpen=!shareOpen" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
     </div>
     <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
+      <img :src="previewUrl(v)" :alt="refLabel(v)" width="1200" height="630" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
       <div class="flex flex-wrap gap-1.5">
         <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-ink-2 bg-surface-2 hover:text-gold transition-colors" v-for="a in shareActions" :key="a.label" @click="a.run(v)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2" stroke-linecap="round" stroke-linejoin="round"><path :d="a.icon"/></svg> {{tr[a.label]}}</button>
       </div>
@@ -546,7 +547,9 @@
               share: "Share",
               copyLink: "Copy link",
               copyText: "Copy text",
-              image: "Image",
+              copyImage: "Copy image",
+              saveImage: "Save image",
+              sendImage: "Send image",
               email: "Email",
               sms: "Text message",
               moreApps: "More…",
@@ -601,7 +604,9 @@
               share: "مشاركة",
               copyLink: "نسخ الرابط",
               copyText: "نسخ النص",
-              image: "صورة",
+              copyImage: "نسخ الصورة",
+              saveImage: "حفظ الصورة",
+              sendImage: "إرسال الصورة",
               email: "البريد الإلكتروني",
               sms: "رسالة نصية",
               moreApps: "المزيد…",
@@ -852,10 +857,10 @@
             mode.value = "search";
             source.value = from;
             search();
-            history.replaceState(null, "", refPath(from, reference));
+            history.replaceState(null, "", "/" + refQuery(from, reference));
           }
-          function refPath(from, reference) {
-            return `/?${from}=${reference}`;
+          function refQuery(from, reference) {
+            return `?${from}=${reference}`;
           }
           async function toggleTrans(surah, ayah) {
             const key = surah + ":" + ayah;
@@ -1106,25 +1111,39 @@
           function refLabel(r) {
             return r.surah ? `${surahName(r.surah)} ${r.surah}:${r.ayah}`.trim() : `${r.collection} #${r.hadith_number}`;
           }
+          function shareQuery(r) {
+            return r.surah ? refQuery("quran", `${r.surah}:${r.ayah}`) : refQuery("hadith", r.reference.toLowerCase().replace(" ", ":"));
+          }
           function shareUrl(r) {
-            return location.origin + (r.surah ? refPath("quran", `${r.surah}:${r.ayah}`) : refPath("hadith", r.reference.toLowerCase().replace(" ", ":")));
+            return `${location.origin}/${shareQuery(r)}`;
+          }
+          function previewUrl(r) {
+            return `${API}/preview.png${shareQuery(r)}`;
+          }
+          async function picture(r) {
+            const res = await fetch(`${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${dark.value ? "dark" : "light"}`);
+            if (!res.ok) throw new Error(`Error ${res.status}`);
+            return res.blob();
           }
           function shareText(r) {
             return [refLabel(r), r.text, r.translation].filter(Boolean).join("\n\n");
           }
-          async function toClipboard(text, done) {
+          async function toClipboard(write, done) {
             try {
-              await navigator.clipboard.writeText(text);
+              await write();
               showToast(done);
             } catch (e) {
               showToast("Could not copy");
             }
           }
           function copyLink(r) {
-            toClipboard(shareUrl(r), "Link copied");
+            toClipboard(() => navigator.clipboard.writeText(shareUrl(r)), "Link copied");
           }
           function copyText(r) {
-            toClipboard(shareText(r), "Copied");
+            toClipboard(() => navigator.clipboard.writeText(shareText(r)), "Copied");
+          }
+          function copyImage(r) {
+            toClipboard(() => navigator.clipboard.write([new ClipboardItem({ "image/png": picture(r) })]), "Image copied");
           }
           function shareNative(r) {
             share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
@@ -1132,10 +1151,12 @@
           function share(data) {
             navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("Could not share"));
           }
+          const sharesFiles = !!navigator.canShare?.({ files: [new File([], "noor.png", { type: "image/png" })] });
           const shareActions = [
             { label: "copyLink", run: copyLink, icon: "M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" },
             { label: "copyText", run: copyText, icon: "M11 9h9a2 2 0 012 2v9a2 2 0 01-2 2h-9a2 2 0 01-2-2v-9a2 2 0 012-2zM5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" },
-            { label: "image", run: shareImage, icon: "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM21 15l-5-5L5 21" },
+            { label: "copyImage", run: copyImage, icon: "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM21 15l-5-5L5 21" },
+            { label: sharesFiles ? "sendImage" : "saveImage", run: sendImage, icon: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" },
             ...(navigator.share ? [{ label: "moreApps", run: shareNative, icon: "M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" }] : []),
           ];
           const APP_ICONS = {
@@ -1174,81 +1195,17 @@
               { name: tr.value.email, icon: APP_ICONS.email, href: `mailto:?subject=${title}&body=${email}` },
             ];
           }
-          function _wrap(ctx, text, maxW) {
-            const words = String(text || "").split(" "),
-              lines = [];
-            let line = "";
-            for (const w of words) {
-              const t = line ? line + " " + w : w;
-              if (ctx.measureText(t).width > maxW && line) {
-                lines.push(line);
-                line = w;
-              } else line = t;
-            }
-            if (line) lines.push(line);
-            return lines;
-          }
-          async function shareImage(r) {
+          async function sendImage(r) {
             try {
-              const dk = document.documentElement.dataset.theme === "dark";
-              try {
-                await document.fonts.load("700 54px Amiri");
-                await document.fonts.load("400 34px Inter");
-              } catch (e) {}
-              const W = 1080,
-                P = 100,
-                c = document.createElement("canvas"),
-                x = c.getContext("2d");
-              const wrapped = (font, text) => {
-                x.font = font;
-                return _wrap(x, text, W - 2 * P);
-              };
-              const arabic = wrapped("700 54px Amiri", r.surah ? r.text : "");
-              const english = wrapped("400 34px Inter", r.surah ? r.translation : r.text);
-              const top = arabic.length ? 300 : 240;
-              const H = Math.max(W, top + arabic.length * 84 + 46 + english.length * 50 + 120);
-              c.width = W;
-              c.height = H;
-              x.fillStyle = dk ? "#14120c" : "#f6f1e7";
-              x.fillRect(0, 0, W, H);
-              x.strokeStyle = dk ? "rgba(217,181,107,.4)" : "rgba(160,125,44,.4)";
-              x.lineWidth = 3;
-              x.strokeRect(30, 30, W - 60, H - 60);
-              x.textAlign = "center";
-              x.fillStyle = dk ? "#d9b56b" : "#a07d2c";
-              x.font = "600 34px Inter";
-              x.fillText(refLabel(r), W / 2, 140);
-              x.fillStyle = dk ? "#ece4d3" : "#2a251d";
-              x.direction = "rtl";
-              x.font = "700 54px Amiri";
-              let y = top;
-              arabic.forEach((l) => {
-                x.fillText(l, W / 2, y);
-                y += 84;
-              });
-              x.direction = "ltr";
-              x.fillStyle = dk ? "#b3a892" : "#6f6657";
-              x.font = "400 34px Inter";
-              y += 46;
-              english.forEach((l) => {
-                x.fillText(l, W / 2, y);
-                y += 50;
-              });
-              x.fillStyle = dk ? "#d9b56b" : "#a07d2c";
-              x.font = "700 44px Amiri";
-              x.fillText("نور - Noor", W / 2, H - 72);
-              c.toBlob((b) => {
-                const name = `noor-${new URL(shareUrl(r)).search.slice(1).replace(/\W/g, "-")}.png`;
-                const data = { files: [new File([b], name, { type: "image/png" })], title: refLabel(r), text: shareUrl(r) };
-                if (navigator.canShare?.(data)) share(data);
-                else {
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(b);
-                  a.download = name;
-                  a.click();
-                  showToast("Image saved");
-                }
-              });
+              const blob = await picture(r);
+              const name = `noor-${shareQuery(r).slice(1).replace(/\W/g, "-")}.png`;
+              if (sharesFiles) return share({ files: [new File([blob], name, { type: "image/png" })], title: refLabel(r), text: shareUrl(r) });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = name;
+              a.click();
+              URL.revokeObjectURL(a.href);
+              showToast("Image saved");
             } catch (e) {
               showToast("Could not create image");
             }
@@ -1309,6 +1266,8 @@
             copyText,
             shareActions,
             shareApps,
+            previewUrl,
+            refLabel,
             isBookmarked,
             toggleBookmark,
           });

@@ -14,6 +14,7 @@ import urllib.request
 from collections import Counter
 from contextlib import asynccontextmanager
 from functools import cache, lru_cache
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -519,9 +520,9 @@ def _hadith_by_ref(state, q):
     ).fetchone()
     return dict(zip(HADITH_COLS, row), score=1.0) if row else None
 
-def _shared(state, quran, hadith):
+def _shared(state, quran, hadith, lang="en"):
     if verse := _verse_by_ref(state, quran.strip()):
-        name = _data_file("chapters.json")[verse["surah"] - 1]["en"]
+        name = _data_file("chapters.json")[verse["surah"] - 1][lang]
         return f"{name} {verse['surah']}:{verse['ayah']}", verse["text"], verse["translation"]
     if found := _hadith_by_ref(state, hadith.strip()):
         return f"{found['collection']} #{found['hadith_number']}", "", found["text"]
@@ -556,20 +557,37 @@ def _card_compiler():
     folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview")
     return typst.Compiler(os.path.join(folder, "card.typ"), font_paths=[os.path.join(folder, "fonts")], ignore_system_fonts=True)
 
-@lru_cache(maxsize=128)
-def _card(title, arabic, english):
+@lru_cache(maxsize=32)
+def _card(title, arabic, english, shape, theme):
     with _card_lock:
         return _card_compiler().compile(
-            format="png", ppi=72, sys_inputs={"title": title, "arabic": arabic, "english": english}
+            format="png",
+            ppi=72,
+            sys_inputs={"title": title, "arabic": arabic, "english": english, "shape": shape, "theme": theme},
         )
+
+def _picture(shared, shape, theme):
+    if not shared:
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(
+        _card(*shared, shape, theme), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"}
+    )
 
 @app.get("/api/preview.png", dependencies=_rate_limit(60))
 def preview_image(request: Request, quran: str = "", hadith: str = ""):
-    """The picture of a shared verse or hadith that chat apps show above its link."""
-    shared = _shared(request.app.state, quran, hadith)
-    if not shared:
-        raise HTTPException(status_code=404, detail="Not found")
-    return Response(_card(*shared), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    """The wide picture of a shared verse or hadith that chat apps show with its link."""
+    return _picture(_shared(request.app.state, quran, hadith), "wide", "light")
+
+@app.get("/api/picture.png", dependencies=_rate_limit(60))
+def picture(
+    request: Request,
+    quran: str = "",
+    hadith: str = "",
+    lang: Literal["en", "ar"] = "en",
+    theme: Literal["light", "dark"] = "light",
+):
+    """The same picture with the complete text, to copy, save or send."""
+    return _picture(_shared(request.app.state, quran, hadith, lang), "full", theme)
 
 @app.post("/api/search", dependencies=_rate_limit(60))
 def search_verses(query: SearchQuery, request: Request):

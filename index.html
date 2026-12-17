@@ -9,6 +9,11 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313110b'/%3E%3Ctext x='16' y='23' font-size='16' text-anchor='middle' fill='%23dcab4e' font-family='sans-serif'%3E%D9%86%D9%88%D8%B1%3C/text%3E%3C/svg%3E"
     />
     <meta name="description" content="Semantic search across the Qur'an & Hadith" />
+    <!--# block name="none" -->
+    <!--# endblock -->
+    <!--# if expr="$args = /(quran|hadith)=/" -->
+    <!--# include virtual="/api/preview?$args" stub="none" -->
+    <!--# endif -->
     <meta name="theme-color" content="#f6f1e7" />
     <script>
       document.documentElement.dataset.theme = localStorage.getItem("noor-theme") || "light";

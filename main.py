@@ -1,10 +1,12 @@
 import base64
+import html
 import io
 import json
 import logging
 import os
 import re
 import sqlite3
+import textwrap
 import threading
 import time
 import urllib.error
@@ -17,6 +19,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
@@ -496,6 +499,42 @@ def stats(request: Request):
         "total_hadiths": s.db.execute("SELECT COUNT(*) FROM hadith_vec").fetchone()[0],
     }
 
+def _verse_by_ref(state, q):
+    ref = re.match(r"^(\d+)[:\s]+(\d+)$", q)
+    if not ref:
+        return None
+    surah, ayah = int(ref.group(1)), int(ref.group(2))
+    df = state.df_verses
+    row = df[(df[COL_SURAH] == surah) & (df[COL_AYAH] == ayah)]
+    if row.empty:
+        return None
+    r = row.iloc[0]
+    return {"surah": surah, "ayah": ayah, "text": r[COL_AR], "translation": r[COL_EN], "score": 1.0}
+
+def _hadith_by_ref(state, q):
+    ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
+    if not ref:
+        return None
+    row = state.db.execute(
+        f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
+        [f"{ref.group(1).capitalize()} {ref.group(2)}"],
+    ).fetchone()
+    return dict(zip(HADITH_COLS, row), score=1.0) if row else None
+
+@app.get("/api/preview", response_class=HTMLResponse)
+def preview(request: Request, quran: str = "", hadith: str = ""):
+    """Link-preview tags for a shared verse or hadith, which nginx inserts into the page head."""
+    s = request.app.state
+    if verse := _verse_by_ref(s, quran.strip()):
+        name = _data_file("chapters.json")[verse["surah"] - 1]["en"]
+        title, text = f"{name} {verse['surah']}:{verse['ayah']}", verse["translation"]
+    elif found := _hadith_by_ref(s, hadith.strip()):
+        title, text = f"{found['collection']} #{found['hadith_number']}", found["text"]
+    else:
+        return ""
+    tags = {"og:site_name": "Noor", "og:title": title, "og:description": textwrap.shorten(text, 300, placeholder="…")}
+    return "".join(f'<meta property="{k}" content="{html.escape(v)}" />' for k, v in tags.items())
+
 @app.post("/api/search")
 def search_verses(query: SearchQuery, request: Request):
     _rate_limit(request, 60)
@@ -506,26 +545,8 @@ def search_verses(query: SearchQuery, request: Request):
     if not q:
         return {"results": [], "total": 0}
 
-    ref = re.match(r"^(\d+)[:\s]+(\d+)$", q)
-    if ref:
-        surah, ayah = int(ref.group(1)), int(ref.group(2))
-        row = s.df_verses[
-            (s.df_verses[COL_SURAH] == surah) & (s.df_verses[COL_AYAH] == ayah)
-        ]
-        if not row.empty:
-            r = row.iloc[0]
-            return {
-                "results": [
-                    {
-                        "surah": surah,
-                        "ayah": ayah,
-                        "text": r[COL_AR],
-                        "translation": r[COL_EN],
-                        "score": 1.0,
-                    }
-                ],
-                "total": 1,
-            }
+    if verse := _verse_by_ref(s, q):
+        return {"results": [verse], "total": 1}
 
     hits = _vec_search(
         s.db,
@@ -556,14 +577,8 @@ def search_hadith(query: SearchQuery, request: Request):
     if not q:
         return {"results": [], "total": 0}
 
-    ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
-    if ref:
-        row = s.db.execute(
-            f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
-            [f"{ref.group(1).capitalize()} {ref.group(2)}"],
-        ).fetchone()
-        if row:
-            return {"results": [dict(zip(HADITH_COLS, row), score=1.0)], "total": 1}
+    if hadith := _hadith_by_ref(s, q):
+        return {"results": [hadith], "total": 1}
 
     hits = _vec_search(
         s.db,

@@ -270,7 +270,7 @@ def _download_hadith(stop):
         logger.info("%s: %d hadiths", name, len(data["hadiths"]))
         short = name.split()[-1]
         for h in data["hadiths"]:
-            number = str(h.get("hadithNumber", ""))
+            number = str(h["hadithnumber"])
             records.append(
                 {
                     "collection": name,
@@ -555,6 +555,16 @@ def search_hadith(query: SearchQuery, request: Request):
     q = query.query.strip()
     if not q:
         return {"results": [], "total": 0}
+
+    ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
+    if ref:
+        row = s.db.execute(
+            f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
+            [f"{ref.group(1).capitalize()} {ref.group(2)}"],
+        ).fetchone()
+        if row:
+            return {"results": [dict(zip(HADITH_COLS, row), score=1.0)], "total": 1}
+
     hits = _vec_search(
         s.db,
         "hadith_vec",
@@ -670,9 +680,8 @@ def count_word(query: CountQuery, request: Request):
         {
             "surah": int(df.at[idx, COL_SURAH]),
             "ayah": int(df.at[idx, COL_AYAH]),
-            "text": df.at[idx, COL_AR][:100] + "..."
-            if len(df.at[idx, COL_AR]) > 100
-            else df.at[idx, COL_AR],
+            "text": df.at[idx, COL_AR],
+            "translation": df.at[idx, COL_EN],
             "matches": int(counts[idx]),
         }
         for idx in df.index[mask][:10]

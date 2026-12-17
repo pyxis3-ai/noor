@@ -80,7 +80,7 @@
           <div v-if="bookmarks.length" class="flex flex-col gap-3">
             <div class="flex flex-col items-stretch gap-2.5" v-for="(b,i) in bookmarks" :key="b.ref">
               <div class="flex justify-between items-center gap-2.5">
-                <span class="cursor-pointer" @click="query=b.ref;mode='search';source='quran';search()">
+                <span class="cursor-pointer" @click="openRef('quran',b.ref)">
                   <strong class="text-gold">{{b.ref}}</strong>
                   <span class="text-ink-3 ms-2.5">{{b.text?.slice(0,52)}}&hellip;</span>
                 </span>
@@ -246,7 +246,7 @@
               <div class="font-display text-6xl font-bold text-gold">{{fmt(countResult.count)}}</div>
               <div class="text-sm text-ink-3 mt-1">&ldquo;{{countResult.word}}&rdquo; {{tr.appearsIn}} {{fmt(countResult.total_verses_with_word)}} {{tr.inVerses}}</div>
             </div>
-            <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="{surah:e.surah,ayah:e.ayah,translation:e.text}" :idx="i"></verse-card>
+            <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="e" :idx="i"></verse-card>
           </template>
 
           <template v-else-if="mode==='themes' && themes">
@@ -389,6 +389,7 @@
         setup() {
           const ctx = inject("ctx");
           const studyOpen = ref(false);
+          const shareOpen = ref(false);
           function openStudy(surah, ayah) {
             studyOpen.value = !studyOpen.value;
             if (!studyOpen.value) return;
@@ -398,7 +399,7 @@
             if (ctx.verseTrans.value[key] === undefined) ctx.toggleTrans(surah, ayah);
             if (!ctx.verseRelated.value[key]) ctx.toggleRelated(surah, ayah);
           }
-          return { ...ctx, studyOpen, openStudy };
+          return { ...ctx, studyOpen, openStudy, shareOpen };
         },
         template: `
   <div class="rounded-2xl border border-line bg-surface p-5">
@@ -414,11 +415,18 @@
       <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="playAudio(v.surah,v.ayah)" :title="tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
       <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
       <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="shareVerse(v)" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="shareOpen=!shareOpen" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
     </div>
     <div class="flex gap-1 mt-4 pt-3.5 border-t border-line" v-else-if="v.collection">
-      <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="copy(v)" :title="tr.copy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
-      <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="shareVerse(v)" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+      <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="copyText(v)" :title="tr.copy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
+      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="shareOpen=!shareOpen" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+    </div>
+    <div class="flex flex-wrap gap-1.5 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
+      <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40" @click="copyLink(v)">{{tr.copyLink}}</button>
+      <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40" @click="copyText(v)">{{tr.copyText}}</button>
+      <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40" @click="shareImage(v)">{{tr.image}}</button>
+      <a class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40" v-for="app in shareApps(v)" :key="app.name" :href="app.href" target="_blank" rel="noopener">{{app.name}}</a>
+      <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40" v-if="canShare" @click="shareNative(v)">{{tr.moreApps}}</button>
     </div>
     <div class="mt-3.5 pt-3.5 border-t border-line" v-if="studyOpen && v.surah">
       <div class="flex flex-wrap gap-1.5 mb-3">
@@ -444,7 +452,7 @@
       </div>
       <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseRelated[v.surah+':'+v.ayah]?.length">
         <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.relatedH}}</div>
-        <div class="text-sm text-ink-2 py-1.5 cursor-pointer hover:text-gold transition-colors" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="goVerse(rv)">
+        <div class="text-sm text-ink-2 py-1.5 cursor-pointer hover:text-gold transition-colors" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="openRef('quran',rv.surah+':'+rv.ayah)">
           <strong class="text-gold">{{rv.surah}}:{{rv.ayah}}</strong> <span>{{(rv.translation||'').slice(0,72)}}&hellip;</span>
         </div>
       </div>
@@ -530,6 +538,11 @@
               save: "Save",
               saved: "Saved",
               share: "Share",
+              copyLink: "Copy link",
+              copyText: "Copy text",
+              image: "Image",
+              email: "Email",
+              moreApps: "More…",
               study: "Study",
               sourceQuran: "Qur’an",
               sourceHadith: "Hadith",
@@ -579,6 +592,11 @@
               save: "حفظ",
               saved: "محفوظ",
               share: "مشاركة",
+              copyLink: "نسخ الرابط",
+              copyText: "نسخ النص",
+              image: "صورة",
+              email: "البريد الإلكتروني",
+              moreApps: "المزيد…",
               study: "دراسة",
               sourceQuran: "قرآن",
               sourceHadith: "حديث",
@@ -821,10 +839,15 @@
               showToast("Tafsir unavailable");
             }
           }
-          function goVerse(rv) {
-            query.value = rv.surah + ":" + rv.ayah;
+          function openRef(from, reference) {
+            query.value = reference;
             mode.value = "search";
+            source.value = from;
             search();
+            history.replaceState(null, "", refPath(from, reference));
+          }
+          function refPath(from, reference) {
+            return `/?${from}=${reference}`;
           }
           async function toggleTrans(surah, ayah) {
             const key = surah + ":" + ayah;
@@ -854,6 +877,7 @@
           }
 
           function switchMode(m) {
+            history.replaceState(null, "", "/");
             mode.value = m.id;
             searched.value = false;
             results.value = [];
@@ -924,6 +948,7 @@
           async function search() {
             const q = query.value.trim();
             if (!q && currentMode.value?.hasSearch !== false) return;
+            history.replaceState(null, "", "/");
             loading.value = true;
             error.value = "";
             results.value = [];
@@ -1070,20 +1095,47 @@
             showToast("Removed");
           }
 
-          function copy(r) {
-            const t = r.translation || r.text || "";
-            const ref = r.surah ? `${surahName(r.surah) ? surahName(r.surah) + " " : ""}${r.surah}:${r.ayah}` : r.collection ? `${r.collection} #${r.hadith_number}` : "";
-            navigator.clipboard.writeText(`${ref}\n${t}`).then(() => showToast("Copied"));
+          function refLabel(r) {
+            return r.surah ? `${surahName(r.surah)} ${r.surah}:${r.ayah}`.trim() : `${r.collection} #${r.hadith_number}`;
           }
-          function shareVerse(r) {
-            if (r.surah) {
-              shareImage(r);
-              return;
+          function shareUrl(r) {
+            return location.origin + (r.surah ? refPath("quran", `${r.surah}:${r.ayah}`) : refPath("hadith", r.reference.toLowerCase().replace(" ", ":")));
+          }
+          function shareText(r) {
+            return [refLabel(r), r.text, r.translation].filter(Boolean).join("\n\n");
+          }
+          async function toClipboard(text, done) {
+            try {
+              await navigator.clipboard.writeText(text);
+              showToast(done);
+            } catch (e) {
+              showToast("Could not copy");
             }
-            const text = r.translation || r.text || "";
-            const ref = r.collection ? `${r.collection} #${r.hadith_number}` : "";
-            if (navigator.share) navigator.share({ title: "Noor", text: `${ref}\n${text}` }).catch(() => {});
-            else copy(r);
+          }
+          function copyLink(r) {
+            toClipboard(shareUrl(r), "Link copied");
+          }
+          function copyText(r) {
+            toClipboard(shareText(r), "Copied");
+          }
+          const canShare = !!navigator.share;
+          function shareNative(r) {
+            share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
+          }
+          function share(data) {
+            navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("Could not share"));
+          }
+          function shareApps(r) {
+            const body = (!ar.value && r.translation) || r.text;
+            const text = `${refLabel(r)}\n${body.length > 200 ? body.slice(0, body.lastIndexOf(" ", 200)) + "…" : body}`;
+            const [t, u, both, title] = [text, shareUrl(r), `${text}\n${shareUrl(r)}`, refLabel(r)].map(encodeURIComponent);
+            return [
+              { name: "WhatsApp", href: `https://wa.me/?text=${both}` },
+              { name: "Telegram", href: `https://t.me/share/url?url=${u}&text=${t}` },
+              { name: "X", href: `https://x.com/intent/tweet?text=${t}&url=${u}` },
+              { name: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+              { name: tr.value.email, href: `mailto:?subject=${title}&body=${both}` },
+            ];
           }
           function _wrap(ctx, text, maxW) {
             const words = String(text || "").split(" "),
@@ -1108,24 +1160,32 @@
               } catch (e) {}
               const W = 1080,
                 P = 100,
-                c = document.createElement("canvas");
+                c = document.createElement("canvas"),
+                x = c.getContext("2d");
+              const wrapped = (font, text) => {
+                x.font = font;
+                return _wrap(x, text, W - 2 * P);
+              };
+              const arabic = wrapped("700 54px Amiri", r.surah ? r.text : "");
+              const english = wrapped("400 34px Inter", r.surah ? r.translation : r.text);
+              const top = arabic.length ? 300 : 240;
+              const H = Math.max(W, top + arabic.length * 84 + 46 + english.length * 50 + 120);
               c.width = W;
-              c.height = W;
-              const x = c.getContext("2d");
+              c.height = H;
               x.fillStyle = dk ? "#14120c" : "#f6f1e7";
-              x.fillRect(0, 0, W, W);
+              x.fillRect(0, 0, W, H);
               x.strokeStyle = dk ? "rgba(217,181,107,.4)" : "rgba(160,125,44,.4)";
               x.lineWidth = 3;
-              x.strokeRect(30, 30, W - 60, W - 60);
+              x.strokeRect(30, 30, W - 60, H - 60);
               x.textAlign = "center";
               x.fillStyle = dk ? "#d9b56b" : "#a07d2c";
               x.font = "600 34px Inter";
-              x.fillText((surahName(r.surah) ? surahName(r.surah) + " " : "") + r.surah + ":" + r.ayah, W / 2, 140);
+              x.fillText(refLabel(r), W / 2, 140);
               x.fillStyle = dk ? "#ece4d3" : "#2a251d";
               x.direction = "rtl";
               x.font = "700 54px Amiri";
-              let y = 300;
-              _wrap(x, r.text, W - 2 * P).forEach((l) => {
+              let y = top;
+              arabic.forEach((l) => {
                 x.fillText(l, W / 2, y);
                 y += 84;
               });
@@ -1133,20 +1193,21 @@
               x.fillStyle = dk ? "#b3a892" : "#6f6657";
               x.font = "400 34px Inter";
               y += 46;
-              _wrap(x, r.translation, W - 2 * P).forEach((l) => {
+              english.forEach((l) => {
                 x.fillText(l, W / 2, y);
                 y += 50;
               });
               x.fillStyle = dk ? "#d9b56b" : "#a07d2c";
               x.font = "700 44px Amiri";
-              x.fillText("نور - Noor", W / 2, W - 72);
+              x.fillText("نور - Noor", W / 2, H - 72);
               c.toBlob((b) => {
-                const f = new File([b], "noor-verse.png", { type: "image/png" });
-                if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: "Noor" }).catch(() => {});
+                const name = `noor-${new URL(shareUrl(r)).search.slice(1).replace(/\W/g, "-")}.png`;
+                const data = { files: [new File([b], name, { type: "image/png" })], title: refLabel(r), text: shareUrl(r) };
+                if (navigator.canShare?.(data)) share(data);
                 else {
                   const a = document.createElement("a");
                   a.href = URL.createObjectURL(b);
-                  a.download = "noor-verse.png";
+                  a.download = name;
                   a.click();
                   showToast("Image saved");
                 }
@@ -1171,6 +1232,8 @@
 
           onMounted(async () => {
             document.addEventListener("keydown", onKeydown);
+            const [from, reference] = [...new URLSearchParams(location.search)].find(([k, v]) => v && ["quran", "hadith"].includes(k)) || [];
+            if (from) openRef(from, reference);
             try {
               stats.value = await get(`${API}/stats`);
             } catch (e) {}
@@ -1205,9 +1268,13 @@
             toggleTafsir,
             verseTrans,
             toggleTrans,
-            goVerse,
-            copy,
-            shareVerse,
+            openRef,
+            copyLink,
+            copyText,
+            shareImage,
+            shareApps,
+            canShare,
+            shareNative,
             isBookmarked,
             toggleBookmark,
           });
@@ -1267,8 +1334,7 @@
             loadJuz,
             browseTab,
             browseJuz,
-            copy,
-            shareVerse,
+            openRef,
             toggleMic,
             recording,
             verseWords,

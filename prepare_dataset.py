@@ -4,7 +4,7 @@ import urllib.request
 
 import pandas as pd
 
-URL = "https://raw.githubusercontent.com/risan/quran-json/main/dist/quran_en.json"
+URL = "https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/quran_en.json"
 DATA_DIR = os.environ.get("NOOR_DATA_DIR", "/config")
 OUT = os.path.join(DATA_DIR, "quran-dataset.csv")
 

@@ -1159,19 +1159,19 @@
           };
           function shareApps(r) {
             const body = (!ar.value && r.translation) || r.text;
-            const text = `${refLabel(r)}\n${body.length > 200 ? body.slice(0, body.lastIndexOf(" ", 200)) + "…" : body}`;
-            const [t, u, both, title] = [text, shareUrl(r), `${text}\n${shareUrl(r)}`, refLabel(r)].map(encodeURIComponent);
+            const excerpt = body.length > 200 ? body.slice(0, body.lastIndexOf(" ", 200)) + "…" : body;
+            const [title, u, message, email] = [refLabel(r), shareUrl(r), `${refLabel(r)}\n${shareUrl(r)}`, `${excerpt}\n\n${shareUrl(r)}`].map(encodeURIComponent);
             return [
-              { name: "WhatsApp", icon: APP_ICONS.whatsapp, color: "#25D366", href: `https://wa.me/?text=${both}` },
-              { name: "Telegram", icon: APP_ICONS.telegram, color: "#26A5E4", href: `https://t.me/share/url?url=${u}&text=${t}` },
+              { name: "WhatsApp", icon: APP_ICONS.whatsapp, color: "#25D366", href: `https://wa.me/?text=${message}` },
+              { name: "Telegram", icon: APP_ICONS.telegram, color: "#26A5E4", href: `https://t.me/share/url?url=${u}&text=${title}` },
               { name: "Facebook", icon: APP_ICONS.facebook, color: "#0866FF", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
-              { name: "X", icon: APP_ICONS.x, href: `https://x.com/intent/tweet?text=${t}&url=${u}` },
-              { name: "Threads", icon: APP_ICONS.threads, href: `https://www.threads.com/intent/post?text=${t}&url=${u}` },
-              { name: "Bluesky", icon: APP_ICONS.bluesky, color: "#1185FE", href: `https://bsky.app/intent/compose?text=${both}` },
+              { name: "X", icon: APP_ICONS.x, href: `https://x.com/intent/tweet?text=${title}&url=${u}` },
+              { name: "Threads", icon: APP_ICONS.threads, href: `https://www.threads.com/intent/post?text=${title}&url=${u}` },
+              { name: "Bluesky", icon: APP_ICONS.bluesky, color: "#1185FE", href: `https://bsky.app/intent/compose?text=${message}` },
               { name: "Reddit", icon: APP_ICONS.reddit, color: "#FF4500", href: `https://www.reddit.com/submit?url=${u}&title=${title}` },
               { name: "LinkedIn", icon: APP_ICONS.linkedin, color: "#0A66C2", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
-              { name: tr.value.sms, icon: APP_ICONS.sms, href: `sms:?&body=${both}` },
-              { name: tr.value.email, icon: APP_ICONS.email, href: `mailto:?subject=${title}&body=${both}` },
+              { name: tr.value.sms, icon: APP_ICONS.sms, href: `sms:?&body=${message}` },
+              { name: tr.value.email, icon: APP_ICONS.email, href: `mailto:?subject=${title}&body=${email}` },
             ];
           }
           function _wrap(ctx, text, maxW) {

@@ -9,3 +9,4 @@ scikit-learn>=1.8.0
 sqlite-vec>=0.1.6
 sentence-transformers>=5.2.3
 wordcloud>=1.9.6
+typst>=0.15.2

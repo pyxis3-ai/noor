@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
@@ -519,19 +519,57 @@ def _hadith_by_ref(state, q):
     ).fetchone()
     return dict(zip(HADITH_COLS, row), score=1.0) if row else None
 
+def _shared(state, quran, hadith):
+    if verse := _verse_by_ref(state, quran.strip()):
+        name = _data_file("chapters.json")[verse["surah"] - 1]["en"]
+        return f"{name} {verse['surah']}:{verse['ayah']}", verse["text"], verse["translation"]
+    if found := _hadith_by_ref(state, hadith.strip()):
+        return f"{found['collection']} #{found['hadith_number']}", "", found["text"]
+    return None
+
 @app.get("/api/preview", response_class=HTMLResponse)
 def preview(request: Request, quran: str = "", hadith: str = ""):
     """Link-preview tags for a shared verse or hadith, which nginx inserts into the page head."""
-    s = request.app.state
-    if verse := _verse_by_ref(s, quran.strip()):
-        name = _data_file("chapters.json")[verse["surah"] - 1]["en"]
-        title, text = f"{name} {verse['surah']}:{verse['ayah']}", verse["translation"]
-    elif found := _hadith_by_ref(s, hadith.strip()):
-        title, text = f"{found['collection']} #{found['hadith_number']}", found["text"]
-    else:
+    shared = _shared(request.app.state, quran, hadith)
+    if not shared:
         return ""
-    tags = {"og:site_name": "Noor", "og:title": title, "og:description": textwrap.shorten(text, 300, placeholder="…")}
-    return "".join(f'<meta property="{k}" content="{html.escape(v)}" />' for k, v in tags.items())
+    title, _, english = shared
+    tags = {
+        "og:site_name": "Noor",
+        "og:title": title,
+        "og:description": textwrap.shorten(english, 300, placeholder="…"),
+        "og:image": str(request.url.replace(path=f"{request.url.path}.png")),
+        "og:image:type": "image/png",
+        "og:image:width": "1200",
+        "og:image:height": "630",
+    }
+    return '<meta name="twitter:card" content="summary_large_image" />' + "".join(
+        f'<meta property="{k}" content="{html.escape(v)}" />' for k, v in tags.items()
+    )
+
+_card_lock = threading.Lock()
+
+@cache
+def _card_compiler():
+    import typst
+
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview")
+    return typst.Compiler(os.path.join(folder, "card.typ"), font_paths=[os.path.join(folder, "fonts")], ignore_system_fonts=True)
+
+@lru_cache(maxsize=128)
+def _card(title, arabic, english):
+    with _card_lock:
+        return _card_compiler().compile(
+            format="png", ppi=72, sys_inputs={"title": title, "arabic": arabic, "english": english}
+        )
+
+@app.get("/api/preview.png", dependencies=_rate_limit(60))
+def preview_image(request: Request, quran: str = "", hadith: str = ""):
+    """The picture of a shared verse or hadith that chat apps show above its link."""
+    shared = _shared(request.app.state, quran, hadith)
+    if not shared:
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(_card(*shared), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 @app.post("/api/search", dependencies=_rate_limit(60))
 def search_verses(query: SearchQuery, request: Request):

@@ -494,6 +494,9 @@
   .box-border {
     box-sizing: border-box;
   }
+  .contents {
+    display: contents;
+  }
   .flex {
     display: flex;
   }
@@ -1278,6 +1281,13 @@
   --color-danger: #e07a63;
   --color-line: #ffffff14;
   --color-line-2: #ffffff26;
+}
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 @property --tw-translate-x {
   syntax: "*";

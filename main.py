@@ -17,7 +17,7 @@ from functools import cache, lru_cache
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -44,25 +44,23 @@ AIGW_TIMEOUT = 120
 STT_URL = os.environ.get("STT_URL", "http://stt.stt.svc.cluster.local:8000")
 STT_MODEL = os.environ.get("STT_MODEL", "Systran/faster-whisper-small")
 
-_RL: dict[str, tuple[int, float]] = {}
+def _rate_limit(limit, window=60.0):
+    visits: dict[str, tuple[int, float]] = {}
 
-def _rate_limit(request: Request, limit: int, window: float = 60.0) -> None:
-    ip = (
-        request.headers.get("x-real-ip")
-        or request.headers.get("x-forwarded-for", "").split(",")[0]
-        or (request.client.host if request.client else "?")
-    ).strip()
-    now = time.monotonic()
-    if len(_RL) > 10000:
-        for k in [k for k, (_, r) in _RL.items() if now > r]:
-            del _RL[k]
-    count, reset = _RL.get(ip, (0, now + window))
-    if now > reset:
-        count, reset = 0, now + window
-    count += 1
-    _RL[ip] = (count, reset)
-    if count > limit:
-        raise HTTPException(status_code=429, detail="Too many requests - slow down.")
+    async def check(request: Request):
+        ip = request.headers.get("x-real-ip") or request.client.host
+        now = time.monotonic()
+        if len(visits) > 10000:
+            for k in [k for k, (_, reset) in visits.items() if now > reset]:
+                del visits[k]
+        count, reset = visits.get(ip, (0, 0.0))
+        if now > reset:
+            count, reset = 0, now + window
+        if count >= limit:
+            raise HTTPException(status_code=429, detail="Too many requests - slow down.")
+        visits[ip] = (count + 1, reset)
+
+    return [Depends(check)]
 
 COL_SURAH = "surah_no"
 COL_AYAH = "ayah_no_surah"
@@ -487,7 +485,7 @@ async def health(request: Request):
         "progress": s.index_progress,
     }
 
-@app.get("/api/stats")
+@app.get("/api/stats", dependencies=_rate_limit(60))
 def stats(request: Request):
     s = request.app.state
     return {
@@ -535,9 +533,8 @@ def preview(request: Request, quran: str = "", hadith: str = ""):
     tags = {"og:site_name": "Noor", "og:title": title, "og:description": textwrap.shorten(text, 300, placeholder="…")}
     return "".join(f'<meta property="{k}" content="{html.escape(v)}" />' for k, v in tags.items())
 
-@app.post("/api/search")
+@app.post("/api/search", dependencies=_rate_limit(60))
 def search_verses(query: SearchQuery, request: Request):
-    _rate_limit(request, 60)
     s = request.app.state
     if not s.quran_ready:
         return _indexing(s.index_progress)
@@ -567,9 +564,8 @@ def search_verses(query: SearchQuery, request: Request):
     results = results[: query.limit]
     return {"results": results, "total": len(results)}
 
-@app.post("/api/hadith/search")
+@app.post("/api/hadith/search", dependencies=_rate_limit(60))
 def search_hadith(query: SearchQuery, request: Request):
-    _rate_limit(request, 60)
     s = request.app.state
     if not s.hadith_ready:
         return _indexing(s.index_progress)
@@ -611,9 +607,8 @@ def _fetch_tafsir(verse_key):
     data = _quran_api(f"tafsirs/{TAFSIR_ID}/by_ayah/{verse_key}")
     return _strip_html((data.get("tafsir") or {}).get("text", ""))[:1400] if data else ""
 
-@app.post("/api/qa")
+@app.post("/api/qa", dependencies=_rate_limit(20))
 def qa(query: QAQuery, request: Request):
-    _rate_limit(request, 20)
     s = request.app.state
     if not s.quran_ready:
         return {
@@ -670,16 +665,15 @@ def qa(query: QAQuery, request: Request):
     ]
     return {"answer": _aigw_chat(messages), "citations": verses + hadith, "online": online}
 
-@app.post("/api/transcribe")
-def transcribe(query: TranscribeQuery, request: Request):
-    _rate_limit(request, 15)
+@app.post("/api/transcribe", dependencies=_rate_limit(15))
+def transcribe(query: TranscribeQuery):
     try:
         audio = base64.b64decode(query.audio, validate=True)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid audio")
     return {"text": _stt(audio, "audio.webm", query.content_type)}
 
-@app.post("/api/count")
+@app.post("/api/count", dependencies=_rate_limit(60))
 def count_word(query: CountQuery, request: Request):
     df = request.app.state.df_verses
     word = query.word.strip()
@@ -708,10 +702,9 @@ def count_word(query: CountQuery, request: Request):
         "total_verses_with_word": int(mask.sum()),
     }
 
-@app.get("/api/related/{surah}/{ayah}")
+@app.get("/api/related/{surah}/{ayah}", dependencies=_rate_limit(30))
 def related(surah: int, ayah: int, request: Request, limit: int = 6):
     """Verses semantically nearest to a given verse, using its own stored embedding."""
-    _rate_limit(request, 30)
     s = request.app.state
     if not s.quran_ready:
         return {"results": [], "indexing": True, "progress": s.index_progress}
@@ -740,9 +733,8 @@ def related(surah: int, ayah: int, request: Request, limit: int = 6):
     meta = {r[0]: r[1:] for r in rows}
     return {"results": [dict(zip(QURAN_COLS, meta[i]), score=score[i]) for i in ids if i in meta]}
 
-@app.get("/api/words/{surah}/{ayah}")
-def words(surah: int, ayah: int, request: Request):
-    _rate_limit(request, 40)
+@app.get("/api/words/{surah}/{ayah}", dependencies=_rate_limit(40))
+def words(surah: int, ayah: int):
     data = _quran_api(f"verses/by_key/{surah}:{ayah}?words=true&word_fields=text_uthmani,char_type_name")
     if not data:
         return {"words": []}
@@ -752,16 +744,14 @@ def words(surah: int, ayah: int, request: Request):
         if w.get("char_type_name") == "word"
     ]}
 
-@app.get("/api/tafsir/{surah}/{ayah}")
-def tafsir(surah: int, ayah: int, request: Request):
-    _rate_limit(request, 40)
+@app.get("/api/tafsir/{surah}/{ayah}", dependencies=_rate_limit(40))
+def tafsir(surah: int, ayah: int):
     return {"tafsir": _fetch_tafsir(f"{surah}:{ayah}")}
 
 TRANSLATIONS = {20: "Saheeh International", 19: "Pickthall", 22: "Yusuf Ali", 85: "Abdel Haleem"}
 
-@app.get("/api/translations/{surah}/{ayah}")
-def translations(surah: int, ayah: int, request: Request):
-    _rate_limit(request, 40)
+@app.get("/api/translations/{surah}/{ayah}", dependencies=_rate_limit(40))
+def translations(surah: int, ayah: int):
     ids = ",".join(map(str, TRANSLATIONS))
     data = _quran_api(f"verses/by_key/{surah}:{ayah}?translations={ids}")
     if not data:
@@ -771,15 +761,13 @@ def translations(surah: int, ayah: int, request: Request):
         for t in data.get("verse", {}).get("translations", [])
     ]}
 
-@app.get("/api/chapters")
-def chapters(request: Request):
-    _rate_limit(request, 40)
+@app.get("/api/chapters", dependencies=_rate_limit(40))
+def chapters():
     return {"chapters": _data_file("chapters.json")}
 
-@app.get("/api/daily")
+@app.get("/api/daily", dependencies=_rate_limit(30))
 def daily(request: Request):
     """Verse of the day: one verse picked deterministically by date from the indexed Quran."""
-    _rate_limit(request, 30)
     s = request.app.state
     if not s.quran_ready:
         return {"verse": None}
@@ -798,10 +786,9 @@ JUZ_STARTS = [(1, 1), (2, 142), (2, 253), (3, 93), (4, 24), (4, 148), (5, 82), (
               (25, 21), (27, 56), (29, 46), (33, 31), (36, 28), (39, 32), (41, 47), (46, 1),
               (51, 31), (58, 1), (67, 1), (78, 1)]
 
-@app.get("/api/juz/{n}")
+@app.get("/api/juz/{n}", dependencies=_rate_limit(30))
 def juz(n: int, request: Request):
     """All verses of juz n (1-30), sliced from the indexed Quran by the standard juz boundaries."""
-    _rate_limit(request, 30)
     if n < 1 or n > 30:
         raise HTTPException(status_code=400, detail="Juz must be 1-30")
     s = request.app.state
@@ -824,7 +811,7 @@ def juz(n: int, request: Request):
         rows = db.execute(f"SELECT {cols} FROM quran_metadata WHERE verse_id>=? AND verse_id<? ORDER BY verse_id", [start, end]).fetchall()
     return {"juz": n, "verses": [dict(zip(QURAN_COLS, r)) for r in rows]}
 
-@app.get("/api/analytics/surah")
+@app.get("/api/analytics/surah", dependencies=_rate_limit(30))
 def surah_analytics(request: Request):
     df = request.app.state.df_verses
     sizes = df.groupby(COL_SURAH).size()
@@ -835,7 +822,7 @@ def surah_analytics(request: Request):
         "longest_surah": {"number": int(sizes.idxmax()), "verses": int(sizes.max())},
     }
 
-@app.get("/api/analytics/frequency")
+@app.get("/api/analytics/frequency", dependencies=_rate_limit(30))
 def word_frequency(request: Request):
     df = request.app.state.df_verses
     words = re.findall(r"\b\w+\b", " ".join(df[COL_AR]).lower())
@@ -844,7 +831,7 @@ def word_frequency(request: Request):
         "total_unique_words": len(set(words)),
     }
 
-@app.get("/api/analytics/distribution")
+@app.get("/api/analytics/distribution", dependencies=_rate_limit(30))
 def theme_distribution(request: Request):
     en = request.app.state.df_verses[COL_EN]
     distribution = {
@@ -855,7 +842,7 @@ def theme_distribution(request: Request):
     }
     return {"themes": distribution}
 
-@app.get("/api/analytics/themes")
+@app.get("/api/analytics/themes", dependencies=_rate_limit(30))
 def theme_clusters(request: Request):
     s = request.app.state
     if "themes" not in s.cache:
@@ -883,7 +870,7 @@ def theme_clusters(request: Request):
         s.cache["themes"] = themes
     return {"themes": s.cache["themes"]}
 
-@app.get("/api/analytics/wordcloud")
+@app.get("/api/analytics/wordcloud", dependencies=_rate_limit(30))
 def wordcloud(request: Request):
     s = request.app.state
     if "wordcloud" not in s.cache:
@@ -907,7 +894,7 @@ def wordcloud(request: Request):
         )
     return {"wordcloud_image": s.cache["wordcloud"]}
 
-@app.get("/api/search/surah/{surah_no}")
+@app.get("/api/search/surah/{surah_no}", dependencies=_rate_limit(60))
 def get_surah(surah_no: int, request: Request):
     df = request.app.state.df_verses
     verses = df[df[COL_SURAH] == surah_no]

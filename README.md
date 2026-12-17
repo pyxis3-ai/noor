@@ -19,7 +19,7 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 
 - **Semantic search** in either Arabic or English; returns top matches across the Quran + Sahih Bukhari & Sahih Muslim
 - **Reference lookup** (e.g. `2:255`, `Bukhari 6018`) resolves directly to the verse or hadith
-- **Sharing** - every verse and hadith has its own link (`/?quran=2:255`, `/?hadith=bukhari:6018`) whose preview in chat apps shows its text, and can be shared as a link, text or image, or straight to WhatsApp, Telegram, X, Facebook and email
+- **Sharing** - every verse and hadith has its own link (`/?quran=2:255`, `/?hadith=bukhari:6018`) whose preview in chat apps shows its text, and can be shared as a link, text or image, or straight to WhatsApp, Telegram, Facebook, X, Threads, Bluesky, Reddit, LinkedIn, text message and email
 - **Grounded Q&A (RAG)** - retrieves the most relevant verses and hadith, then an LLM writes a cited answer from _only_ those passages
 - **Voice search** - speak a question; it's transcribed and run through whichever mode you're in
 - **Vector store** backed by `sqlite-vec` - embeddings live in a single SQLite file, no separate DB to operate

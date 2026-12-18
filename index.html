@@ -495,7 +495,7 @@
           <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score">{{pct(v.score)}}</span>
         </div>
-        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md transition-colors" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':''">{{w.t}}</span>{{' '}}</template></div>
+        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':''">{{w.t}}</span>{{' '}}</template></div>
         <div class="text-base leading-relaxed text-ink" dir="ltr" v-else-if="v.text">{{v.text}}</div>
         <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" v-if="v.translation">{{v.translation}}</div>
         <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah">
@@ -988,6 +988,7 @@
             card ? card.scrollIntoView({ behavior: "smooth", block: "center" }) : openRef("quran", nowKey.value);
           }
           watch(nowKey, (key) => key && queue.value.length > 1 && document.querySelector(`[data-verse="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+          watch(wordAt, (n) => n && document.querySelector(`[data-verse="${nowKey.value}"] [data-word="${n}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
           async function showWords(surah, ayah) {
             const key = surah + ":" + ayah;

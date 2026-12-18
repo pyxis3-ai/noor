@@ -1297,12 +1297,8 @@
   --color-line: #ffffff14;
   --color-line-2: #ffffff26;
 }
-@media (pointer: coarse) {
-  input,
-  textarea,
-  select {
-    font-size: 16px;
-  }
+html {
+  touch-action: pan-x pan-y;
 }
 @property --tw-translate-x {
   syntax: "*";

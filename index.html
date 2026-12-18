@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
     <title>Noor - نور</title>
     <link
       rel="icon"
@@ -16,6 +16,7 @@
     <!--# endif -->
     <meta name="theme-color" content="#f6f1e7" />
     <script>
+      for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
       function applyTheme(t) {
         document.documentElement.dataset.theme = t;
         document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#14120c" : "#f6f1e7";

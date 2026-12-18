@@ -16,7 +16,11 @@
     <!--# endif -->
     <meta name="theme-color" content="#f6f1e7" />
     <script>
-      document.documentElement.dataset.theme = localStorage.getItem("noor-theme") || "light";
+      function applyTheme(t) {
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#14120c" : "#f6f1e7";
+      }
+      applyTheme(localStorage.getItem("noor-theme") || "light");
       (function () {
         var l = localStorage.getItem("noor-lang") || "en";
         document.documentElement.lang = l;
@@ -58,7 +62,7 @@
             <button
               class="relative w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors"
               @click="showBookmarks=!showBookmarks"
-              :title="bookmarks.length+' bookmarks'"
+              :title="tr.bookmarks"
             >
               <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
               <span v-if="bookmarks.length" class="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full bg-gold text-bg text-2xs font-bold grid place-items-center">{{bookmarks.length}}</span>
@@ -75,7 +79,7 @@
             ><span class="w-1.5 h-1.5 rounded-full" :class="stats.hadith_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
             <strong class="text-ink-2 font-semibold">{{fmt(stats.total_hadiths)}}</strong> {{tr.hadith}}</span
           >
-          <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.status==='Ready'?'text-emerald':'text-gold'">{{stats.status}}</span>
+          <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.status==='Ready'?'text-emerald':'text-gold'">{{stats.status==='Ready'?tr.ready:tr.loadingIndex}}</span>
         </div>
 
         <div class="mt-5 rounded-2xl border border-line bg-surface p-4" v-if="showBookmarks">
@@ -391,7 +395,7 @@
 
       const VerseCard = {
         props: { v: Object, idx: { type: Number, default: 0 } },
-        setup() {
+        setup(props) {
           const ctx = inject("ctx");
           const studyOpen = ref(false);
           const shareOpen = ref(false);
@@ -404,7 +408,11 @@
             if (ctx.verseTrans.value[key] === undefined) ctx.toggleTrans(surah, ayah);
             if (!ctx.verseRelated.value[key]) ctx.toggleRelated(surah, ayah);
           }
-          return { ...ctx, studyOpen, openStudy, shareOpen };
+          function toggleShare() {
+            shareOpen.value = !shareOpen.value;
+            if (shareOpen.value) ctx.picture(props.v).catch(() => {});
+          }
+          return { ...ctx, studyOpen, openStudy, shareOpen, toggleShare };
         },
         template: `
   <div class="rounded-2xl border border-line bg-surface p-5">
@@ -420,11 +428,11 @@
       <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="playAudio(v.surah,v.ayah)" :title="tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
       <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
       <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="shareOpen=!shareOpen" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
     </div>
     <div class="flex gap-1 mt-4 pt-3.5 border-t border-line" v-else-if="v.collection">
       <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="copyText(v)" :title="tr.copy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
-      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="shareOpen=!shareOpen" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
     </div>
     <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
       <img :src="previewUrl(v)" :alt="refLabel(v)" width="1200" height="630" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
@@ -562,6 +570,29 @@
               juz: "Juz",
               back: "Back",
               switchLang: "العربية",
+              audioUnavailable: "Audio unavailable",
+              wordsUnavailable: "Word-by-word unavailable",
+              unavailable: "Unavailable",
+              tafsirUnavailable: "Tafsir unavailable",
+              translationsUnavailable: "Translations unavailable",
+              micUnavailable: "Microphone unavailable",
+              noSpeech: "No speech detected",
+              micDenied: "Microphone access denied",
+              bookmarkRemoved: "Bookmark removed",
+              bookmarked: "Bookmarked",
+              removed: "Removed",
+              copyFailed: "Could not copy",
+              linkCopied: "Link copied",
+              copied: "Copied",
+              imageCopied: "Image copied",
+              shareFailed: "Could not share",
+              imageSaved: "Image saved",
+              imageFailed: "Could not create image",
+              indexing: "Building search index…",
+              ready: "Ready",
+              loadingIndex: "Loading",
+              tooMany: "Too many requests, wait a moment and try again",
+              requestFailed: "Something went wrong, please try again",
             },
             ar: {
               tagline: "بحث دلالي، القرآن والحديث",
@@ -619,11 +650,34 @@
               juz: "جزء",
               back: "رجوع",
               switchLang: "English",
+              audioUnavailable: "الصوت غير متاح",
+              wordsUnavailable: "الترجمة كلمة بكلمة غير متاحة",
+              unavailable: "غير متاح",
+              tafsirUnavailable: "التفسير غير متاح",
+              translationsUnavailable: "الترجمات غير متاحة",
+              micUnavailable: "الميكروفون غير متاح",
+              noSpeech: "لم يُلتقط أي كلام",
+              micDenied: "تم رفض الوصول إلى الميكروفون",
+              bookmarkRemoved: "أُزيلت من المحفوظات",
+              bookmarked: "حُفظت",
+              removed: "أُزيلت",
+              copyFailed: "تعذّر النسخ",
+              linkCopied: "نُسخ الرابط",
+              copied: "نُسخ",
+              imageCopied: "نُسخت الصورة",
+              shareFailed: "تعذّرت المشاركة",
+              imageSaved: "حُفظت الصورة",
+              imageFailed: "تعذّر إنشاء الصورة",
+              indexing: "جارٍ بناء فهرس البحث…",
+              ready: "جاهز",
+              loadingIndex: "جارٍ التحميل",
+              tooMany: "طلبات كثيرة، انتظر قليلاً ثم أعد المحاولة",
+              requestFailed: "حدث خطأ، يرجى المحاولة مرة أخرى",
             },
           };
           const tr = computed(() => STR[lang.value]);
 
-          const isIndexingError = computed(() => error.value && error.value.includes("index"));
+          const isIndexingError = computed(() => error.value.startsWith(tr.value.indexing));
 
           const intents = [
             { id: "search", label: "Search", labelAr: "بحث", placeholder: "Search by meaning…", placeholderAr: "ابحث بالمعنى…", hasSearch: true },
@@ -703,7 +757,7 @@
           function toggleTheme() {
             dark.value = !dark.value;
             const t = dark.value ? "dark" : "light";
-            document.documentElement.dataset.theme = t;
+            applyTheme(t);
             localStorage.setItem("noor-theme", t);
           }
 
@@ -723,7 +777,7 @@
               _audio = new Audio();
               _audio.onerror = () => {
                 playingVerse.value = null;
-                showToast("Audio unavailable");
+                showToast("audioUnavailable");
               };
             }
             _audio.onended = () => {
@@ -743,7 +797,7 @@
               })
               .catch(() => {
                 playingVerse.value = null;
-                showToast("Audio unavailable");
+                showToast("audioUnavailable");
               });
           }
           function playSurah() {
@@ -797,14 +851,14 @@
               return;
             }
             try {
-              const d = await fetch(`${API}/words/${surah}/${ayah}`).then((r) => r.json());
+              const d = await get(`${API}/words/${surah}/${ayah}`);
               if (!d.words?.length) {
-                showToast("Word-by-word unavailable");
+                showToast("wordsUnavailable");
                 return;
               }
               verseWords.value = { ...verseWords.value, [key]: d.words };
             } catch (e) {
-              showToast("Word-by-word unavailable");
+              showToast("wordsUnavailable");
             }
           }
 
@@ -820,10 +874,10 @@
               return;
             }
             try {
-              const d = await fetch(`${API}/related/${surah}/${ayah}?limit=5`).then((r) => r.json());
+              const d = await get(`${API}/related/${surah}/${ayah}?limit=5`);
               verseRelated.value = { ...verseRelated.value, [key]: d.results || [] };
             } catch (e) {
-              showToast("Unavailable");
+              showToast("unavailable");
             }
           }
           async function toggleTafsir(surah, ayah) {
@@ -836,12 +890,12 @@
             }
             verseTafsir.value = { ...verseTafsir.value, [key]: "" };
             try {
-              const d = await fetch(`${API}/tafsir/${surah}/${ayah}`).then((r) => r.json());
+              const d = await get(`${API}/tafsir/${surah}/${ayah}`);
               if (!d.tafsir) {
                 const c = { ...verseTafsir.value };
                 delete c[key];
                 verseTafsir.value = c;
-                showToast("Tafsir unavailable");
+                showToast("tafsirUnavailable");
                 return;
               }
               verseTafsir.value = { ...verseTafsir.value, [key]: d.tafsir };
@@ -849,7 +903,7 @@
               const c = { ...verseTafsir.value };
               delete c[key];
               verseTafsir.value = c;
-              showToast("Tafsir unavailable");
+              showToast("tafsirUnavailable");
             }
           }
           function openRef(from, reference) {
@@ -872,12 +926,12 @@
             }
             verseTrans.value = { ...verseTrans.value, [key]: null };
             try {
-              const d = await fetch(`${API}/translations/${surah}/${ayah}`).then((r) => r.json());
+              const d = await get(`${API}/translations/${surah}/${ayah}`);
               if (!d.translations?.length) {
                 const c = { ...verseTrans.value };
                 delete c[key];
                 verseTrans.value = c;
-                showToast("Translations unavailable");
+                showToast("translationsUnavailable");
                 return;
               }
               verseTrans.value = { ...verseTrans.value, [key]: d.translations };
@@ -885,7 +939,7 @@
               const c = { ...verseTrans.value };
               delete c[key];
               verseTrans.value = c;
-              showToast("Translations unavailable");
+              showToast("translationsUnavailable");
             }
           }
 
@@ -918,7 +972,7 @@
               return;
             }
             if (!navigator.mediaDevices?.getUserMedia) {
-              showToast("Microphone unavailable");
+              showToast("micUnavailable");
               return;
             }
             try {
@@ -929,7 +983,8 @@
               mediaRecorder.onstop = async () => {
                 stream.getTracks().forEach((t) => t.stop());
                 recording.value = false;
-                const blob = new Blob(audioChunks, { type: "audio/webm" });
+                const type = mediaRecorder.mimeType.split(";")[0] || "audio/webm";
+                const blob = new Blob(audioChunks, { type });
                 const b64 = await new Promise((res) => {
                   const fr = new FileReader();
                   fr.onload = () => res(String(fr.result).split(",")[1]);
@@ -938,23 +993,23 @@
                 loading.value = true;
                 error.value = "";
                 try {
-                  const d = await post(`${API}/transcribe`, { audio: b64, content_type: "audio/webm" });
+                  const d = await post(`${API}/transcribe`, { audio: b64, content_type: type });
                   if (d.text) {
                     query.value = d.text;
                     search();
                   } else {
                     loading.value = false;
-                    showToast("No speech detected");
+                    showToast("noSpeech");
                   }
                 } catch (e) {
                   loading.value = false;
-                  error.value = e.message || "Transcription failed";
+                  error.value = e.message;
                 }
               };
               mediaRecorder.start();
               recording.value = true;
             } catch (e) {
-              showToast("Microphone access denied");
+              showToast("micDenied");
             }
           }
 
@@ -977,7 +1032,7 @@
                 case "search":
                   data = source.value === "hadith" ? await post(`${API}/hadith/search`, { query: q, limit: 20 }) : await post(`${API}/search`, { query: q, limit: 20, surah_filter: sf });
                   if (data.indexing) {
-                    error.value = `Building search index… (${data.progress || "please wait"})`;
+                    error.value = `${tr.value.indexing} (${data.progress})`;
                     break;
                   }
                   results.value = data.results || [];
@@ -985,7 +1040,7 @@
                 case "qa":
                   data = await post(`${API}/qa`, { question: q, online: onlineSearch.value });
                   if (data.indexing) {
-                    error.value = `Building search index… (${data.progress || "please wait"})`;
+                    error.value = `${tr.value.indexing} (${data.progress})`;
                     break;
                   }
                   qaAnswer.value = data;
@@ -996,7 +1051,7 @@
                     limit: 4,
                   });
                   if (data.indexing) {
-                    error.value = `Building search index… (${data.progress || "please wait"})`;
+                    error.value = `${tr.value.indexing} (${data.progress})`;
                     break;
                   }
                   qaAnswer.value = data;
@@ -1007,7 +1062,7 @@
                   break;
               }
             } catch (e) {
-              error.value = e.message || "Request failed";
+              error.value = e.message;
             } finally {
               loading.value = false;
             }
@@ -1073,15 +1128,16 @@
             }
           }
 
-          async function post(url, body) {
-            const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Error ${r.status}`);
-            return r.json();
+          async function request(url, init) {
+            const r = await fetch(url, init).catch(() => ({ ok: false }));
+            if (r.ok) return r.json();
+            throw new Error(r.status === 429 ? tr.value.tooMany : tr.value.requestFailed);
           }
-          async function get(url) {
-            const r = await fetch(url);
-            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Error ${r.status}`);
-            return r.json();
+          function get(url) {
+            return request(url);
+          }
+          function post(url, body) {
+            return request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
           }
 
           function saveBookmarks() {
@@ -1095,17 +1151,17 @@
             const idx = bookmarks.value.findIndex((b) => b.ref === ref);
             if (idx >= 0) {
               bookmarks.value.splice(idx, 1);
-              showToast("Bookmark removed");
+              showToast("bookmarkRemoved");
             } else {
               bookmarks.value.unshift({ ref, text: r.translation || r.text || "" });
-              showToast("Bookmarked");
+              showToast("bookmarked");
             }
             saveBookmarks();
           }
           function removeBookmark(i) {
             bookmarks.value.splice(i, 1);
             saveBookmarks();
-            showToast("Removed");
+            showToast("removed");
           }
 
           function refLabel(r) {
@@ -1120,10 +1176,23 @@
           function previewUrl(r) {
             return `${API}/preview.png${shareQuery(r)}`;
           }
-          async function picture(r) {
-            const res = await fetch(`${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${dark.value ? "dark" : "light"}`);
-            if (!res.ok) throw new Error(`Error ${res.status}`);
-            return res.blob();
+          const pictures = new Map();
+          function picture(r) {
+            const url = `${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${dark.value ? "dark" : "light"}`;
+            if (!pictures.has(url))
+              pictures.set(
+                url,
+                fetch(url)
+                  .then((res) => {
+                    if (res.ok) return res.blob();
+                    throw new Error(`Error ${res.status}`);
+                  })
+                  .catch((e) => {
+                    pictures.delete(url);
+                    throw e;
+                  }),
+              );
+            return pictures.get(url);
           }
           function shareText(r) {
             return [refLabel(r), r.text, r.translation].filter(Boolean).join("\n\n");
@@ -1133,23 +1202,23 @@
               await write();
               showToast(done);
             } catch (e) {
-              showToast("Could not copy");
+              showToast("copyFailed");
             }
           }
           function copyLink(r) {
-            toClipboard(() => navigator.clipboard.writeText(shareUrl(r)), "Link copied");
+            toClipboard(() => navigator.clipboard.writeText(shareUrl(r)), "linkCopied");
           }
           function copyText(r) {
-            toClipboard(() => navigator.clipboard.writeText(shareText(r)), "Copied");
+            toClipboard(() => navigator.clipboard.writeText(shareText(r)), "copied");
           }
           function copyImage(r) {
-            toClipboard(() => navigator.clipboard.write([new ClipboardItem({ "image/png": picture(r) })]), "Image copied");
+            toClipboard(() => navigator.clipboard.write([new ClipboardItem({ "image/png": picture(r) })]), "imageCopied");
           }
           function shareNative(r) {
             share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
           }
           function share(data) {
-            navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("Could not share"));
+            navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("shareFailed"));
           }
           const sharesFiles = !!navigator.canShare?.({ files: [new File([], "noor.png", { type: "image/png" })] });
           const shareActions = [
@@ -1205,14 +1274,14 @@
               a.download = name;
               a.click();
               URL.revokeObjectURL(a.href);
-              showToast("Image saved");
+              showToast("imageSaved");
             } catch (e) {
-              showToast("Could not create image");
+              showToast("imageFailed");
             }
           }
 
-          function showToast(msg) {
-            toast.value = msg;
+          function showToast(key) {
+            toast.value = tr.value[key];
             setTimeout(() => (toast.value = ""), 2000);
           }
 
@@ -1267,6 +1336,7 @@
             shareActions,
             shareApps,
             previewUrl,
+            picture,
             refLabel,
             isBookmarked,
             toggleBookmark,

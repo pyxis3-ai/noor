@@ -9,7 +9,7 @@ DATA_DIR = os.environ.get("NOOR_DATA_DIR", "/config")
 OUT = os.path.join(DATA_DIR, "quran-dataset.csv")
 
 os.makedirs(DATA_DIR, exist_ok=True)
-with urllib.request.urlopen(URL) as r:
+with urllib.request.urlopen(URL, timeout=60) as r:
     data = json.load(r)
 
 rows = []

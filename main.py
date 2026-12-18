@@ -18,8 +18,7 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -67,6 +66,13 @@ COL_SURAH = "surah_no"
 COL_AYAH = "ayah_no_surah"
 COL_AR = "ayah_ar"
 COL_EN = "ayah_en"
+COL_PLAIN = "ayah_plain"
+
+_ARABIC_MARKS = re.compile("[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]")
+_ALEFS = str.maketrans("ٱأإآ", "اااا")
+
+def _plain(text):
+    return _ARABIC_MARKS.sub("", text).translate(_ALEFS)
 
 QURAN_COLS = ("surah", "ayah", "text", "translation")
 HADITH_COLS = ("collection", "hadith_number", "text", "reference")
@@ -107,10 +113,11 @@ QA_SYSTEM = (
 def serialize_f32(vector):
     return np.asarray(vector, dtype=np.float32).tobytes()
 
-def _vec_search(db, vec_table, meta_table, id_col, columns, query_emb, limit):
+def _vec_search(db, vec_table, meta_table, id_col, columns, query_emb, limit, surah=None):
+    within = f" AND rowid IN (SELECT {id_col} FROM {meta_table} WHERE surah=?)" if surah else ""
     hits = db.execute(
-        f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? ORDER BY distance LIMIT ?",
-        [serialize_f32(query_emb), limit],
+        f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{within} ORDER BY distance",
+        [serialize_f32(query_emb), limit, *([surah] if surah else [])],
     ).fetchall()
     if not hits:
         return []
@@ -375,6 +382,7 @@ async def lifespan(app: FastAPI):
     df[COL_EN] = df[COL_EN].fillna("")
     uth = _data_file("quran-uthmani.json")
     df[COL_AR] = [uth[f"{int(sv)}:{int(av)}"] for sv, av in zip(df[COL_SURAH], df[COL_AYAH])]
+    df[COL_PLAIN] = df[COL_AR].map(_plain)
     logger.info("%d verses loaded", len(df))
 
     @lru_cache(maxsize=2048)
@@ -418,12 +426,6 @@ async def lifespan(app: FastAPI):
     db.close()
 
 app = FastAPI(title="Noor", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[f"https://noor.{os.environ.get('BASE_DOMAIN', 'pyxis3.ai')}"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
-)
 
 def _indexing(progress):
     return {"results": [], "total": 0, "indexing": True, "progress": progress}
@@ -451,7 +453,7 @@ def _aigw_chat(messages):
     try:
         with urllib.request.urlopen(req, timeout=AIGW_TIMEOUT) as resp:
             return json.loads(resp.read())["choices"][0]["message"]["content"]
-    except (urllib.error.URLError, KeyError, IndexError, TimeoutError) as e:
+    except (urllib.error.URLError, KeyError, IndexError, TimeoutError, ValueError) as e:
         logger.error("aigw call failed: %s", e)
         raise HTTPException(status_code=502, detail="Q&A backend unavailable")
 
@@ -608,16 +610,10 @@ def search_verses(query: SearchQuery, request: Request):
         "verse_id",
         QURAN_COLS,
         s.embed(q),
-        query.limit * 2,
+        query.limit,
+        query.surah_filter,
     )
-    results = [
-        r
-        for r in hits
-        if r["score"] >= query.similarity_threshold
-        and (query.surah_filter is None or r["surah"] == query.surah_filter)
-    ]
-    results.sort(key=lambda r: r["score"], reverse=True)
-    results = results[: query.limit]
+    results = [r for r in hits if r["score"] >= query.similarity_threshold]
     return {"results": results, "total": len(results)}
 
 @app.post("/api/hadith/search", dependencies=_rate_limit(60))
@@ -727,7 +723,7 @@ def transcribe(query: TranscribeQuery):
         audio = base64.b64decode(query.audio, validate=True)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid audio")
-    return {"text": _stt(audio, "audio.webm", query.content_type)}
+    return {"text": _stt(audio, f"audio.{query.content_type.split('/')[1]}", query.content_type)}
 
 @app.post("/api/count", dependencies=_rate_limit(60))
 def count_word(query: CountQuery, request: Request):
@@ -736,9 +732,9 @@ def count_word(query: CountQuery, request: Request):
     if not word:
         raise HTTPException(status_code=400, detail="Word cannot be empty")
 
-    combined = df[COL_AR] + " " + df[COL_EN]
+    combined = df[COL_PLAIN] + " " + df[COL_EN]
     counts = combined.str.count(
-        re.escape(word), flags=0 if query.case_sensitive else re.IGNORECASE
+        re.escape(_plain(word)), flags=0 if query.case_sensitive else re.IGNORECASE
     )
     mask = counts > 0
     examples = [
@@ -759,7 +755,7 @@ def count_word(query: CountQuery, request: Request):
     }
 
 @app.get("/api/related/{surah}/{ayah}", dependencies=_rate_limit(30))
-def related(surah: int, ayah: int, request: Request, limit: int = 6):
+def related(surah: int, ayah: int, request: Request, limit: int = Query(6, ge=1, le=20)):
     """Verses semantically nearest to a given verse, using its own stored embedding."""
     s = request.app.state
     if not s.quran_ready:
@@ -881,7 +877,7 @@ def surah_analytics(request: Request):
 @app.get("/api/analytics/frequency", dependencies=_rate_limit(30))
 def word_frequency(request: Request):
     df = request.app.state.df_verses
-    words = re.findall(r"\b\w+\b", " ".join(df[COL_AR]).lower())
+    words = " ".join(df[COL_PLAIN]).split()
     return {
         "words": dict(Counter(words).most_common(20)),
         "total_unique_words": len(set(words)),
@@ -891,9 +887,7 @@ def word_frequency(request: Request):
 def theme_distribution(request: Request):
     en = request.app.state.df_verses[COL_EN]
     distribution = {
-        theme: int(
-            sum(en.str.contains(kw, case=False, regex=False).sum() for kw in keywords)
-        )
+        theme: int(en.str.contains(rf"\b(?:{'|'.join(keywords)})", case=False).sum())
         for theme, keywords in THEMES.items()
     }
     return {"themes": distribution}

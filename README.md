@@ -34,7 +34,7 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 | Embeddings   | `intfloat/multilingual-e5-small` (384-dim) | Strong multilingual baseline; small enough to run on CPU |
 | Vector store | `sqlite-vec`                               | Zero-ops, file-backed, deployable on any host            |
 | API          | FastAPI + Pydantic v2                      | Async + automatic schema                                 |
-| Frontend     | Vue 3 via CDN (no build step)              | One HTML file, fastest possible iteration                |
+| Frontend     | Vue 3, vendored in `assets/` (no bundler)  | One HTML file, fastest possible iteration                |
 | Edge         | nginx                                      | Static + reverse proxy to `/api/`                        |
 
 ## Run locally

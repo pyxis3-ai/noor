@@ -247,7 +247,10 @@
               </div>
               <div class="text-ink leading-relaxed" v-html="mdLite(qaAnswer.answer)"></div>
             </div>
-            <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold mt-1" v-if="qaAnswer.citations?.length">{{tr.sourcesH}}</div>
+            <div class="flex items-center justify-between gap-2 mt-1" v-if="qaAnswer.citations?.length">
+              <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold">{{tr.sourcesH}}</div>
+              <play-all :verses="qaAnswer.citations"></play-all>
+            </div>
             <verse-card v-for="(r,i) in qaAnswer.citations" :key="i" :v="r" :idx="i"></verse-card>
           </template>
 
@@ -256,6 +259,7 @@
               <div class="font-display text-6xl font-bold text-gold">{{fmt(countResult.count)}}</div>
               <div class="text-sm text-ink-3 mt-1">&ldquo;{{countResult.word}}&rdquo; {{tr.appearsIn}} {{fmt(countResult.total_verses_with_word)}} {{tr.inVerses}}</div>
             </div>
+            <play-all :verses="countResult.examples"></play-all>
             <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="e" :idx="i"></verse-card>
           </template>
 
@@ -348,13 +352,7 @@
                 <button class="flex items-center gap-1.5 text-xs text-ink-2 px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" @click="browseSurah=null;browseJuz=null">
                   <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg> {{tr.back}}
                 </button>
-                <button class="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" :class="surahPlaying?'text-gold':'text-ink-2'" @click="playSurah">
-                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-current stroke-1">
-                    <path v-if="surahPlaying" d="M6 5h4v14H6zM14 5h4v14h-4z" />
-                    <path v-else d="M6 4l14 8-14 8z" />
-                  </svg>
-                  {{surahPlaying?tr.stop:tr.playAll}}
-                </button>
+                <play-all :verses="browseVerses"></play-all>
                 <span class="text-xs text-ink-3">{{browseJuz?tr.juz+' '+browseJuz:tr.surah+' '+browseSurah}}, {{browseSurahData?.verses?.length||browseSurahData?.total_verses||0}} {{tr.verses}}</span>
               </div>
               <div class="flex flex-col gap-4">
@@ -368,6 +366,7 @@
           </template>
 
           <template v-else>
+            <play-all :verses="results"></play-all>
             <verse-card v-for="(r,i) in results" :key="i" :v="r" :idx="i"></verse-card>
           </template>
 
@@ -390,7 +389,8 @@
             <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current rtl:-scale-x-100"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
           </button>
           <button class="w-10 h-10 rounded-full grid place-items-center bg-gold text-bg hover:opacity-90 transition-opacity" @click="togglePause" :title="paused?tr.listen:tr.pause">
-            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current">
+            <span class="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" v-if="buffering&&!paused"></span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" v-else>
               <path v-if="paused" d="M6 4l14 8-14 8z" />
               <path v-else d="M6 5h4v14H6zM14 5h4v14h-4z" />
             </svg>
@@ -403,15 +403,27 @@
               <span class="text-ink-2 font-normal me-1" v-if="surahName(nowPlaying.surah)">{{surahName(nowPlaying.surah)}}</span><bdi>{{nowKey}}</bdi
               ><bdi class="text-ink-3 font-normal mx-2" v-if="queue.length>1">{{queueAt+1}} / {{queue.length}}</bdi>
             </button>
-            <select
-              class="field-sizing-content max-w-full bg-transparent text-xs text-ink-3 hover:text-ink cursor-pointer focus:outline-none"
-              :value="reciter.id"
-              @change="setReciter($event.target.value)"
-              :aria-label="tr.reciter"
-              :title="tr.reciter"
-            >
-              <option v-for="r in RECITERS" :key="r.id" :value="r.id">{{r[lang]}}</option>
-            </select>
+            <div class="flex items-center gap-1.5 text-xs text-ink-3">
+              <select
+                class="field-sizing-content max-w-full bg-transparent text-xs text-ink-3 hover:text-ink cursor-pointer focus:outline-none"
+                :value="reciter.audio"
+                @change="setReciter($event.target.value)"
+                :aria-label="tr.reciter"
+                :title="tr.reciter"
+              >
+                <option v-for="r in RECITERS" :key="r.audio" :value="r.audio">{{r[lang]}}</option>
+              </select>
+              <span aria-hidden="true">&middot;</span>
+              <select
+                class="field-sizing-content bg-transparent hover:text-ink cursor-pointer focus:outline-none"
+                :value="repeat"
+                @change="setRepeat($event.target.value)"
+                :aria-label="tr.repeat"
+                :title="tr.repeat"
+              >
+                <option v-for="n in REPEATS" :key="n" :value="n">{{n===1?tr.noRepeat:tr.repeat+' '+(n===Infinity?'∞':n+'×')}}</option>
+              </select>
+            </div>
           </div>
           <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="stopAudio" :title="tr.stop">
             <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -428,6 +440,25 @@
     </div>
     <script>
       const { createApp, ref, computed, watch, onMounted, onUnmounted, nextTick, provide, inject } = Vue;
+
+      const QURAN_MARKS = /^[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]+$/;
+
+      const PlayAll = {
+        props: { verses: Array },
+        setup(props) {
+          const ctx = inject("ctx");
+          const list = computed(() => props.verses.filter((v) => v.surah).map(({ surah, ayah }) => ({ surah, ayah })));
+          const playing = computed(() => ctx.queue.value.length === list.value.length && ctx.queue.value.every((v, i) => ctx.verseKey(v) === ctx.verseKey(list.value[i])));
+          return { tr: ctx.tr, list, playing, toggle: () => (playing.value ? ctx.stopAudio() : ctx.playVerses(list.value)) };
+        },
+        template: `
+  <div class="flex" v-if="list.length>1">
+    <button class="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" :class="playing?'text-gold':'text-ink-2'" @click="toggle">
+      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playing" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg>
+      {{playing?tr.stop:tr.playAll}}
+    </button>
+  </div>`,
+      };
 
       const VerseCard = {
         props: { v: Object, idx: { type: Number, default: 0 } },
@@ -448,7 +479,13 @@
             shareOpen.value = !shareOpen.value;
             if (shareOpen.value) ctx.picture(props.v).catch(() => {});
           }
-          return { ...ctx, studyOpen, openStudy, shareOpen, toggleShare };
+          const words = computed(() => {
+            let n = 0;
+            const ws = [];
+            for (const t of (props.v.text || "").split(" ")) QURAN_MARKS.test(t) && ws.length ? (ws[ws.length - 1].t += t) : ws.push({ t, n: QURAN_MARKS.test(t) ? 0 : ++n });
+            return ws;
+          });
+          return { ...ctx, studyOpen, openStudy, shareOpen, toggleShare, words };
         },
         template: `
       <div class="rounded-2xl border bg-surface p-5 transition-colors" :class="v.surah&&nowKey===v.surah+':'+v.ayah?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="v.surah?v.surah+':'+v.ayah:null">
@@ -457,7 +494,7 @@
           <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score">{{pct(v.score)}}</span>
         </div>
-        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)">{{v.text}}</div>
+        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)"><span v-for="(w,i) in words" :key="i" class="transition-colors" :class="{'text-gold':w.n&&wordAt===w.n&&nowKey===v.surah+':'+v.ayah}">{{w.t+' '}}</span></div>
         <div class="text-base leading-relaxed text-ink" dir="ltr" v-else-if="v.text">{{v.text}}</div>
         <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" v-if="v.translation">{{v.translation}}</div>
         <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah">
@@ -606,6 +643,8 @@
               previous: "Previous",
               next: "Next",
               reciter: "Reciter",
+              repeat: "Repeat",
+              noRepeat: "No repeat",
               juz: "Juz",
               back: "Back",
               switchLang: "العربية",
@@ -690,6 +729,8 @@
               previous: "السابق",
               next: "التالي",
               reciter: "القارئ",
+              repeat: "تكرار",
+              noRepeat: "بدون تكرار",
               juz: "جزء",
               back: "رجوع",
               switchLang: "English",
@@ -805,43 +846,80 @@
             document.documentElement.dir = ar.value ? "rtl" : "ltr";
           }
 
+          const QURAN_COM = "https://verses.quran.com/";
+          const MIRROR = "https://mirrors.quranicaudio.com/everyayah/";
+          const EVERYAYAH = "https://everyayah.com/data/";
           const RECITERS = [
-            { id: "Alafasy_128kbps", en: "Mishary Rashid Alafasy", ar: "مشاري راشد العفاسي" },
-            { id: "Abdul_Basit_Murattal_192kbps", en: "Abdul Basit Abdul Samad (Murattal)", ar: "عبد الباسط عبد الصمد (مرتّل)" },
-            { id: "Abdul_Basit_Mujawwad_128kbps", en: "Abdul Basit Abdul Samad (Mujawwad)", ar: "عبد الباسط عبد الصمد (مجوّد)" },
-            { id: "Husary_128kbps", en: "Mahmoud Khalil Al-Husary", ar: "محمود خليل الحصري" },
-            { id: "Husary_Muallim_128kbps", en: "Mahmoud Khalil Al-Husary (Teaching)", ar: "محمود خليل الحصري (المعلّم)" },
-            { id: "Minshawy_Murattal_128kbps", en: "Mohamed Siddiq Al-Minshawi", ar: "محمد صديق المنشاوي" },
-            { id: "Abdurrahmaan_As-Sudais_192kbps", en: "Abdul Rahman Al-Sudais", ar: "عبد الرحمن السديس" },
-            { id: "Saood_ash-Shuraym_128kbps", en: "Saud Al-Shuraim", ar: "سعود الشريم" },
-            { id: "MaherAlMuaiqly128kbps", en: "Maher Al-Muaiqly", ar: "ماهر المعيقلي" },
-            { id: "Yasser_Ad-Dussary_128kbps", en: "Yasser Al-Dosari", ar: "ياسر الدوسري" },
-            { id: "Abu_Bakr_Ash-Shaatree_128kbps", en: "Abu Bakr Al-Shatri", ar: "أبو بكر الشاطري" },
-            { id: "Hudhaify_128kbps", en: "Ali Al-Hudhaifi", ar: "علي الحذيفي" },
-            { id: "Ghamadi_40kbps", en: "Saad Al-Ghamdi", ar: "سعد الغامدي" },
-            { id: "Muhammad_Ayyoub_128kbps", en: "Muhammad Ayyub", ar: "محمد أيوب" },
-            { id: "Nasser_Alqatami_128kbps", en: "Nasser Al-Qatami", ar: "ناصر القطامي" },
-            { id: "Salah_Al_Budair_128kbps", en: "Salah Al-Budair", ar: "صلاح البدير" },
-            { id: "Fares_Abbad_64kbps", en: "Fares Abbad", ar: "فارس عباد" },
-            { id: "English/Sahih_Intnl_Ibrahim_Walk_192kbps", en: "English translation, Ibrahim Walk", ar: "الترجمة الإنجليزية، إبراهيم والك" },
+            { audio: QURAN_COM + "Alafasy/mp3/", timings: 7, en: "Mishary Rashid Alafasy", ar: "مشاري راشد العفاسي" },
+            { audio: QURAN_COM + "AbdulBaset/Murattal/mp3/", timings: 2, en: "Abdul Basit Abdul Samad (Murattal)", ar: "عبد الباسط عبد الصمد (مرتّل)" },
+            { audio: QURAN_COM + "AbdulBaset/Mujawwad/mp3/", timings: 1, en: "Abdul Basit Abdul Samad (Mujawwad)", ar: "عبد الباسط عبد الصمد (مجوّد)" },
+            { audio: MIRROR + "Husary_64kbps/", timings: 6, en: "Mahmoud Khalil Al-Husary", ar: "محمود خليل الحصري" },
+            { audio: MIRROR + "Husary_Muallim_128kbps/", timings: 12, en: "Mahmoud Khalil Al-Husary (Teaching)", ar: "محمود خليل الحصري (المعلّم)" },
+            { audio: QURAN_COM + "Minshawi/Murattal/mp3/", timings: 9, en: "Mohamed Siddiq Al-Minshawi (Murattal)", ar: "محمد صديق المنشاوي (مرتّل)" },
+            { audio: QURAN_COM + "Minshawi/Mujawwad/mp3/", timings: 8, en: "Mohamed Siddiq Al-Minshawi (Mujawwad)", ar: "محمد صديق المنشاوي (مجوّد)" },
+            { audio: QURAN_COM + "Sudais/mp3/", timings: 3, en: "Abdul Rahman Al-Sudais", ar: "عبد الرحمن السديس" },
+            { audio: QURAN_COM + "Shuraym/mp3/", timings: 10, en: "Saud Al-Shuraim", ar: "سعود الشريم" },
+            { audio: QURAN_COM + "Shatri/mp3/", timings: 4, en: "Abu Bakr Al-Shatri", ar: "أبو بكر الشاطري" },
+            { audio: QURAN_COM + "Rifai/mp3/", timings: 5, en: "Hani Al-Rifai", ar: "هاني الرفاعي" },
+            { audio: MIRROR + "Mohammad_al_Tablaway_128kbps/", timings: 11, en: "Mohamed Al-Tablawi", ar: "محمد الطبلاوي" },
+            { audio: EVERYAYAH + "MaherAlMuaiqly128kbps/", en: "Maher Al-Muaiqly", ar: "ماهر المعيقلي" },
+            { audio: EVERYAYAH + "Yasser_Ad-Dussary_128kbps/", en: "Yasser Al-Dosari", ar: "ياسر الدوسري" },
+            { audio: EVERYAYAH + "Hudhaify_128kbps/", en: "Ali Al-Hudhaifi", ar: "علي الحذيفي" },
+            { audio: EVERYAYAH + "Ghamadi_40kbps/", en: "Saad Al-Ghamdi", ar: "سعد الغامدي" },
+            { audio: EVERYAYAH + "Muhammad_Ayyoub_128kbps/", en: "Muhammad Ayyub", ar: "محمد أيوب" },
+            { audio: EVERYAYAH + "Nasser_Alqatami_128kbps/", en: "Nasser Al-Qatami", ar: "ناصر القطامي" },
+            { audio: EVERYAYAH + "Salah_Al_Budair_128kbps/", en: "Salah Al-Budair", ar: "صلاح البدير" },
+            { audio: EVERYAYAH + "Fares_Abbad_64kbps/", en: "Fares Abbad", ar: "فارس عباد" },
+            { audio: EVERYAYAH + "English/Sahih_Intnl_Ibrahim_Walk_192kbps/", en: "English translation, Ibrahim Walk", ar: "الترجمة الإنجليزية، إبراهيم والك" },
           ];
-          const reciter = ref(RECITERS.find((r) => r.id === localStorage.getItem("noor-reciter")) || RECITERS[0]);
+          const REPEATS = [1, 2, 3, 5, 10, Infinity];
+          const reciter = ref(RECITERS.find((r) => r.audio === localStorage.getItem("noor-reciter")) || RECITERS[0]);
+          const repeat = ref(Number(localStorage.getItem("noor-repeat")) || 1);
+          const segments = ref(null);
+          const wordAt = ref(0);
+          const timings = new Map();
+          let played = 0;
           const audio = new Audio();
           const nextAudio = new Audio();
           nextAudio.preload = "auto";
           const queue = ref([]);
           const queueAt = ref(-1);
           const paused = ref(true);
+          const buffering = ref(false);
           const nowPlaying = computed(() => queue.value[queueAt.value] || null);
           const verseKey = (v) => `${v.surah}:${v.ayah}`;
           const nowKey = computed(() => nowPlaying.value && verseKey(nowPlaying.value));
           const playingVerse = computed(() => !paused.value && nowKey.value);
           const pad = (n) => String(n).padStart(3, "0");
-          const audioUrl = (v) => `https://everyayah.com/data/${reciter.value.id}/${pad(v.surah)}${pad(v.ayah)}.mp3`;
+          const audioUrl = (v) => `${reciter.value.audio}${pad(v.surah)}${pad(v.ayah)}.mp3`;
+          function loadTimings(r, surah) {
+            const key = `${r.timings}:${surah}`;
+            if (!timings.has(key))
+              timings.set(
+                key,
+                get(`${API}/timings/${key.replace(":", "/")}`)
+                  .then((d) => d.timings)
+                  .catch(() => {
+                    timings.delete(key);
+                    return {};
+                  }),
+              );
+            return timings.get(key);
+          }
+          function trackWord() {
+            const t = audio.currentTime * 1000;
+            wordAt.value = segments.value?.findLast((seg) => seg[1] <= t)?.[0] || 0;
+            if (!audio.paused) requestAnimationFrame(trackWord);
+          }
           function playAt(i) {
             const v = queue.value[i];
             if (!v) return stopAudio();
             queueAt.value = i;
+            played = 0;
+            buffering.value = true;
+            segments.value = null;
+            wordAt.value = 0;
+            if (reciter.value.timings) loadTimings(reciter.value, v.surah).then((t) => nowPlaying.value === v && (segments.value = t[verseKey(v)] || null));
             audio.src = audioUrl(v);
             audio.play().catch((e) => e.name !== "AbortError" && audioFailed());
             const next = queue.value[i + 1];
@@ -851,15 +929,21 @@
             audio.pause();
             queue.value = [];
             queueAt.value = -1;
+            buffering.value = false;
           }
           function audioFailed() {
             stopAudio();
             showToast("audioUnavailable");
           }
-          audio.onended = () => playAt(queueAt.value + 1);
+          audio.onended = () => (++played < repeat.value ? audio.play() : playAt(queueAt.value + 1));
           audio.onerror = audioFailed;
-          audio.onplay = () => (paused.value = false);
+          audio.onplay = () => {
+            paused.value = false;
+            trackWord();
+          };
           audio.onpause = () => (paused.value = true);
+          audio.onwaiting = () => (buffering.value = true);
+          audio.onplaying = () => (buffering.value = false);
           function togglePause() {
             audio.paused ? audio.play() : audio.pause();
           }
@@ -889,13 +973,13 @@
             i >= 0 ? playAt(i) : playVerses([{ surah, ayah }]);
           }
           const browseVerses = computed(() => (browseSurahData.value?.verses || []).map((v) => ({ surah: v.surah || browseSurah.value, ayah: v.ayah })));
-          const surahPlaying = computed(() => queue.value.length > 1 && browseVerses.value.length > 0 && verseKey(queue.value[0]) === verseKey(browseVerses.value[0]));
-          function playSurah() {
-            surahPlaying.value ? stopAudio() : playVerses(browseVerses.value);
+          function setRepeat(n) {
+            repeat.value = Number(n);
+            localStorage.setItem("noor-repeat", n);
           }
-          function setReciter(id) {
-            reciter.value = RECITERS.find((r) => r.id === id);
-            localStorage.setItem("noor-reciter", id);
+          function setReciter(audio) {
+            reciter.value = RECITERS.find((r) => r.audio === audio);
+            localStorage.setItem("noor-reciter", audio);
             if (nowPlaying.value) playAt(queueAt.value);
           }
           function showPlaying() {
@@ -1388,6 +1472,11 @@
             surahName,
             playingVerse,
             nowKey,
+            wordAt,
+            queue,
+            verseKey,
+            playVerses,
+            stopAudio,
             playAudio,
             verseWords,
             showWords,
@@ -1459,14 +1548,17 @@
             openRef,
             toggleMic,
             recording,
-            surahPlaying,
-            playSurah,
+            browseVerses,
             RECITERS,
+            REPEATS,
+            repeat,
+            setRepeat,
             reciter,
             setReciter,
             queue,
             queueAt,
             paused,
+            buffering,
             nowPlaying,
             playAt,
             togglePause,
@@ -1478,6 +1570,7 @@
         },
       })
         .component("verse-card", VerseCard)
+        .component("play-all", PlayAll)
         .mount("#app");
     </script>
   </body>

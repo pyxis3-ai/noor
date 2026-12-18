@@ -18,7 +18,7 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -795,6 +795,21 @@ def words(surah: int, ayah: int):
         for w in data.get("verse", {}).get("words", [])
         if w.get("char_type_name") == "word"
     ]}
+
+@lru_cache(maxsize=256)
+def _timings(recitation, surah):
+    data = _quran_api(f"recitations/{recitation}/by_chapter/{surah}?fields=segments&per_page=300")
+    if not data:
+        raise HTTPException(status_code=502, detail="Timings unavailable")
+    return {
+        f["verse_key"]: [[int(x) for x in seg[1:4]] for seg in f.get("segments") or [] if len(seg) >= 4]
+        for f in data.get("audio_files", [])
+    }
+
+@app.get("/api/timings/{recitation}/{surah}", dependencies=_rate_limit(30))
+def timings(response: Response, recitation: int = Path(ge=1, le=12), surah: int = Path(ge=1, le=114)):
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return {"timings": _timings(recitation, surah)}
 
 @app.get("/api/tafsir/{surah}/{ayah}", dependencies=_rate_limit(40))
 def tafsir(surah: int, ayah: int):

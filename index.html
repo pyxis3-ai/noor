@@ -448,7 +448,7 @@
         setup(props) {
           const ctx = inject("ctx");
           const list = computed(() => props.verses.filter((v) => v.surah).map(({ surah, ayah }) => ({ surah, ayah })));
-          const playing = computed(() => ctx.queue.value.length === list.value.length && ctx.queue.value.every((v, i) => ctx.verseKey(v) === ctx.verseKey(list.value[i])));
+          const playing = computed(() => ctx.isQueue(list.value));
           return { tr: ctx.tr, list, playing, toggle: () => (playing.value ? ctx.stopAudio() : ctx.playVerses(list.value)) };
         },
         template: `
@@ -914,7 +914,7 @@
           }
           function playAt(i) {
             const v = queue.value[i];
-            if (!v) return stopAudio();
+            if (!v) return continueBrowse();
             queueAt.value = i;
             played = 0;
             buffering.value = true;
@@ -927,6 +927,14 @@
             if (next) nextAudio.src = audioUrl(next);
           }
           const startAudio = () => audio.play().catch((e) => e.name !== "AbortError" && audioFailed());
+          const isQueue = (vs) => queue.value.length === vs.length && queue.value.every((v, i) => verseKey(v) === verseKey(vs[i]));
+          async function continueBrowse() {
+            const [n, last, load] = browseJuz.value ? [browseJuz.value, 30, loadJuz] : [browseSurah.value, 114, loadSurah];
+            if (!n || n >= last || !isQueue(browseVerses.value)) return stopAudio();
+            const q = queue.value;
+            await load(n + 1);
+            if (queue.value === q && browseVerses.value.length) playVerses(browseVerses.value);
+          }
           function stopAudio() {
             audio.pause();
             queue.value = [];
@@ -1486,11 +1494,10 @@
             playingVerse,
             nowKey,
             wordAt,
-            queue,
-            verseKey,
             playVerses,
             stopAudio,
             playAudio,
+            isQueue,
             playWord,
             verseWords,
             showWords,

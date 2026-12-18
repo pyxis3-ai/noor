@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>Noor - semantic search over the Qur'an &amp; Hadith</title>
     <meta
       name="description"
@@ -43,6 +43,7 @@
         box-sizing: border-box;
       }
       html {
+        touch-action: pan-x pan-y;
         scroll-behavior: smooth;
       }
       body {
@@ -386,6 +387,9 @@
         }
       }
     </style>
+    <script>
+      for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+    </script>
   </head>
   <body>
     <div class="rule"></div>

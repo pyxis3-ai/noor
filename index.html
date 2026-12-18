@@ -451,64 +451,64 @@
           return { ...ctx, studyOpen, openStudy, shareOpen, toggleShare };
         },
         template: `
-  <div class="rounded-2xl border bg-surface p-5 transition-colors" :class="v.surah&&nowKey===v.surah+':'+v.ayah?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="v.surah?v.surah+':'+v.ayah:null">
-    <div class="flex justify-between items-center gap-2 mb-3">
-      <span class="text-sm font-semibold text-gold" v-if="v.surah"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{v.surah}}:{{v.ayah}}</span>
-      <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
-      <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score">{{pct(v.score)}}</span>
-    </div>
-    <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)">{{v.text}}</div>
-    <div class="text-base leading-relaxed text-ink" dir="ltr" v-else-if="v.text">{{v.text}}</div>
-    <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" v-if="v.translation">{{v.translation}}</div>
-    <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah">
-      <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="playAudio(v.surah,v.ayah)" :title="tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
-      <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
-      <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
-    </div>
-    <div class="flex gap-1 mt-4 pt-3.5 border-t border-line" v-else-if="v.collection">
-      <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
-    </div>
-    <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
-      <img :src="previewUrl(v)" :alt="refLabel(v)" width="1200" height="630" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
-      <div class="flex flex-wrap gap-1.5">
-        <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-ink-2 bg-surface-2 hover:text-gold transition-colors" v-for="a in shareActions" :key="a.label" @click="a.run(v)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2" stroke-linecap="round" stroke-linejoin="round"><path :d="a.icon"/></svg> {{tr[a.label]}}</button>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <a class="w-10 h-10 rounded-full grid place-items-center bg-surface-2 text-ink hover:scale-105 active:scale-95 transition-transform" v-for="app in shareApps(v)" :key="app.name" :href="app.href" :target="app.href.startsWith('https')?'_blank':null" rel="noopener" :title="app.name" :aria-label="app.name" :style="{color:app.color}"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path :d="app.icon"/></svg></a>
-      </div>
-    </div>
-    <div class="mt-3.5 pt-3.5 border-t border-line" v-if="studyOpen && v.surah">
-      <div class="flex flex-wrap gap-1.5 mb-3">
-        <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseWords[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="showWords(v.surah,v.ayah)">{{tr.words}}</button>
-        <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTafsir[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTafsir(v.surah,v.ayah)">{{tr.tafsir}}</button>
-        <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTrans[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTrans(v.surah,v.ayah)">{{tr.translations}}</button>
-        <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseRelated[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleRelated(v.surah,v.ayah)">{{tr.relatedH}}</button>
-      </div>
-      <div class="flex flex-wrap gap-1.5 mb-3" dir="rtl" v-if="verseWords[v.surah+':'+v.ayah]?.length">
-        <span class="flex flex-col items-center bg-surface border border-gold/30 rounded-lg px-2.5 py-1.5 min-w-11" v-for="(w,wi) in verseWords[v.surah+':'+v.ayah]" :key="wi"><span class="font-ar text-xl leading-normal text-ink">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr">{{w.en}}</span></span>
-      </div>
-      <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTafsir[v.surah+':'+v.ayah]!==undefined">
-        <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.tafsir}}, Ibn Kathir</div>
-        <div v-if="verseTafsir[v.surah+':'+v.ayah]" dir="ltr" class="text-sm leading-relaxed text-ink-2">{{verseTafsir[v.surah+':'+v.ayah]}}</div>
-        <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
-      </div>
-      <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTrans[v.surah+':'+v.ayah]!==undefined">
-        <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.translations}}</div>
-        <div v-if="verseTrans[v.surah+':'+v.ayah]" class="flex flex-col gap-2">
-          <div class="text-sm leading-relaxed text-ink-2" dir="ltr" v-for="(t,ti) in verseTrans[v.surah+':'+v.ayah]" :key="ti"><span class="text-2xs text-gold font-semibold me-2">{{t.name}}</span>{{t.text}}</div>
+      <div class="rounded-2xl border bg-surface p-5 transition-colors" :class="v.surah&&nowKey===v.surah+':'+v.ayah?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="v.surah?v.surah+':'+v.ayah:null">
+        <div class="flex justify-between items-center gap-2 mb-3">
+          <span class="text-sm font-semibold text-gold" v-if="v.surah"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{v.surah}}:{{v.ayah}}</span>
+          <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
+          <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score">{{pct(v.score)}}</span>
         </div>
-        <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
-      </div>
-      <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseRelated[v.surah+':'+v.ayah]?.length">
-        <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.relatedH}}</div>
-        <div class="text-sm text-ink-2 py-1.5 cursor-pointer hover:text-gold transition-colors" dir="ltr" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="openRef('quran',rv.surah+':'+rv.ayah)">
-          <strong class="text-gold">{{rv.surah}}:{{rv.ayah}}</strong> <span>{{(rv.translation||'').slice(0,72)}}&hellip;</span>
+        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)">{{v.text}}</div>
+        <div class="text-base leading-relaxed text-ink" dir="ltr" v-else-if="v.text">{{v.text}}</div>
+        <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" v-if="v.translation">{{v.translation}}</div>
+        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah">
+          <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="playAudio(v.surah,v.ayah)" :title="tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
+          <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
+          <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+          <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
         </div>
-      </div>
-    </div>
-  </div>`,
+        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line" v-else-if="v.collection">
+          <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+          <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+        </div>
+        <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
+          <img :src="previewUrl(v)" :alt="refLabel(v)" width="1200" height="630" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
+          <div class="flex flex-wrap gap-1.5">
+            <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-ink-2 bg-surface-2 hover:text-gold transition-colors" v-for="a in shareActions" :key="a.label" @click="a.run(v)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2" stroke-linecap="round" stroke-linejoin="round"><path :d="a.icon"/></svg> {{tr[a.label]}}</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a class="w-10 h-10 rounded-full grid place-items-center bg-surface-2 text-ink hover:scale-105 active:scale-95 transition-transform" v-for="app in shareApps(v)" :key="app.name" :href="app.href" :target="app.href.startsWith('https')?'_blank':null" rel="noopener" :title="app.name" :aria-label="app.name" :style="{color:app.color}"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path :d="app.icon"/></svg></a>
+          </div>
+        </div>
+        <div class="mt-3.5 pt-3.5 border-t border-line" v-if="studyOpen && v.surah">
+          <div class="flex flex-wrap gap-1.5 mb-3">
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseWords[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="showWords(v.surah,v.ayah)">{{tr.words}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTafsir[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTafsir(v.surah,v.ayah)">{{tr.tafsir}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTrans[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTrans(v.surah,v.ayah)">{{tr.translations}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseRelated[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleRelated(v.surah,v.ayah)">{{tr.relatedH}}</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mb-3" dir="rtl" v-if="verseWords[v.surah+':'+v.ayah]?.length">
+            <span class="flex flex-col items-center bg-surface border border-gold/30 rounded-lg px-2.5 py-1.5 min-w-11" v-for="(w,wi) in verseWords[v.surah+':'+v.ayah]" :key="wi"><span class="font-ar text-xl leading-normal text-ink">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr">{{w.en}}</span></span>
+          </div>
+          <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTafsir[v.surah+':'+v.ayah]!==undefined">
+            <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.tafsir}}, Ibn Kathir</div>
+            <div v-if="verseTafsir[v.surah+':'+v.ayah]" dir="ltr" class="text-sm leading-relaxed text-ink-2">{{verseTafsir[v.surah+':'+v.ayah]}}</div>
+            <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
+          </div>
+          <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTrans[v.surah+':'+v.ayah]!==undefined">
+            <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.translations}}</div>
+            <div v-if="verseTrans[v.surah+':'+v.ayah]" class="flex flex-col gap-2">
+              <div class="text-sm leading-relaxed text-ink-2" dir="ltr" v-for="(t,ti) in verseTrans[v.surah+':'+v.ayah]" :key="ti"><span class="text-2xs text-gold font-semibold me-2">{{t.name}}</span>{{t.text}}</div>
+            </div>
+            <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
+          </div>
+          <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseRelated[v.surah+':'+v.ayah]?.length">
+            <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.relatedH}}</div>
+            <div class="text-sm text-ink-2 py-1.5 cursor-pointer hover:text-gold transition-colors" dir="ltr" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="openRef('quran',rv.surah+':'+rv.ayah)">
+              <strong class="text-gold">{{rv.surah}}:{{rv.ayah}}</strong> <span>{{(rv.translation||'').slice(0,72)}}&hellip;</span>
+            </div>
+          </div>
+        </div>
+      </div>`,
       };
 
       createApp({
@@ -846,19 +846,11 @@
             audio.play().catch((e) => e.name !== "AbortError" && audioFailed());
             const next = queue.value[i + 1];
             if (next) nextAudio.src = audioUrl(next);
-            if ("mediaSession" in navigator)
-              navigator.mediaSession.metadata = new MediaMetadata({
-                title: `${surahName(v.surah)} ${verseKey(v)}`.trim(),
-                artist: reciter.value[lang.value],
-                album: "Noor",
-                artwork: [{ src: `${location.origin}${API}/preview.png?quran=${verseKey(v)}`, sizes: "1200x630", type: "image/png" }],
-              });
           }
           function stopAudio() {
             audio.pause();
             queue.value = [];
             queueAt.value = -1;
-            if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
           }
           function audioFailed() {
             stopAudio();
@@ -871,10 +863,21 @@
           function togglePause() {
             audio.paused ? audio.play() : audio.pause();
           }
-          if ("mediaSession" in navigator)
+          if ("mediaSession" in navigator) {
+            watch([nowPlaying, chapters, reciter, lang], ([v]) => {
+              navigator.mediaSession.metadata =
+                v &&
+                new MediaMetadata({
+                  title: `${surahName(v.surah)} ${verseKey(v)}`.trim(),
+                  artist: reciter.value[lang.value],
+                  album: "Noor",
+                  artwork: [{ src: `${location.origin}${API}/preview.png?quran=${verseKey(v)}`, sizes: "1200x630", type: "image/png" }],
+                });
+            });
             Object.entries({ play: togglePause, pause: togglePause, previoustrack: () => playAt(Math.max(queueAt.value - 1, 0)), nexttrack: () => playAt(queueAt.value + 1) }).forEach(
               ([action, run]) => navigator.mediaSession.setActionHandler(action, run),
             );
+          }
           function playVerses(vs, start = 0) {
             queue.value = vs.map(({ surah, ayah }) => ({ surah, ayah }));
             playAt(start);

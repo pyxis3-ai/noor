@@ -1250,12 +1250,23 @@
       --tw-scale-z: 105%;
       scale: var(--tw-scale-x) var(--tw-scale-y);
     }
+    .hover\:border-gold:hover {
+      border-color: var(--color-gold);
+    }
     .hover\:border-gold\/40:hover {
       border-color: #a07d2c66;
     }
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:border-gold\/40:hover {
         border-color: color-mix(in oklab, var(--color-gold) 40%, transparent);
+      }
+    }
+    .hover\:bg-gold\/10:hover {
+      background-color: #a07d2c1a;
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-gold\/10:hover {
+        background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
       }
     }
     .hover\:bg-surface-2:hover {

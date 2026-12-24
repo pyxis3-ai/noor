@@ -42,15 +42,17 @@
   </head>
   <body class="font-ui bg-bg text-ink min-h-screen overflow-x-hidden antialiased transition-colors duration-300 ease-noor selection:bg-gold selection:text-bg">
     <div id="app">
-      <main class="max-w-3xl mx-auto px-5 pt-5 pb-28">
-        <header class="text-center pt-11 pb-2 relative">
-          <div class="font-ar text-6xl leading-none text-gold font-bold" lang="ar">&#1606;&#1608;&#1585;</div>
-          <h1 class="font-display text-3xl font-semibold tracking-wide text-ink">Noor</h1>
-          <div class="flex justify-center my-2 text-gold/70">
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M12 0l2.4 9.6L24 12l-9.6 2.4L12 24l-2.4-9.6L0 12l9.6-2.4z" /></svg>
+      <main class="max-w-page mx-auto px-4 pt-3" :class="nowPlaying?'pb-20':'pb-4'">
+        <header class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div class="flex-1 sm:flex-none min-w-0">
+            <h1 class="flex items-center gap-2 font-display text-2xl leading-none font-semibold tracking-wide text-ink">
+              <span class="font-ar text-3xl leading-none text-gold font-bold" lang="ar">&#1606;&#1608;&#1585;</span>
+              <svg viewBox="0 0 24 24" class="w-2.5 h-2.5 fill-current text-gold/70" aria-hidden="true"><path d="M12 0l2.4 9.6L24 12l-9.6 2.4L12 24l-2.4-9.6L0 12l9.6-2.4z" /></svg>
+              Noor
+            </h1>
+            <p class="text-xs text-ink-3 mt-1">{{tr.tagline}}</p>
           </div>
-          <p class="font-ui text-sm text-ink-3">{{tr.tagline}}</p>
-          <div class="absolute top-10 end-0 flex gap-2">
+          <div class="flex gap-2 ms-auto sm:order-last">
             <button :class="iconBtn" class="font-ui text-xs font-bold tracking-wide" @click="toggleLang" :title="tr.switchLang" :aria-label="tr.switchLang">
               <span :lang="ar?'en':'ar'">{{ar?'EN':'ع'}}</span>
             </button>
@@ -68,31 +70,30 @@
               >
             </button>
           </div>
+          <div class="flex items-center gap-4 text-xs text-ink-3" v-if="stats">
+            <span class="flex items-center gap-1.5"
+              ><span class="w-1.5 h-1.5 rounded-full" :class="stats.quran_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
+              <strong class="text-ink-2 font-semibold">{{fmt(stats.indexed_verses)}}</strong> {{noun('verses',stats.indexed_verses)}}</span
+            >
+            <span class="flex items-center gap-1.5"
+              ><span class="w-1.5 h-1.5 rounded-full" :class="stats.hadith_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
+              <strong class="text-ink-2 font-semibold">{{fmt(stats.total_hadiths)}}</strong> {{noun('hadith',stats.total_hadiths)}}</span
+            >
+            <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.quran_ready?'text-emerald':'text-gold'"
+              >{{stats.quran_ready?tr.ready:tr.loadingIndex}}<bdi v-if="!stats.quran_ready && stats.progress"> ({{stats.progress}})</bdi></span
+            >
+          </div>
         </header>
 
-        <div class="flex items-center justify-center gap-4 text-xs text-ink-3 mt-3" v-if="stats">
-          <span class="flex items-center gap-1.5"
-            ><span class="w-1.5 h-1.5 rounded-full" :class="stats.quran_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
-            <strong class="text-ink-2 font-semibold">{{fmt(stats.indexed_verses)}}</strong> {{noun('verses',stats.indexed_verses)}}</span
-          >
-          <span class="flex items-center gap-1.5"
-            ><span class="w-1.5 h-1.5 rounded-full" :class="stats.hadith_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
-            <strong class="text-ink-2 font-semibold">{{fmt(stats.total_hadiths)}}</strong> {{noun('hadith',stats.total_hadiths)}}</span
-          >
-          <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.quran_ready?'text-emerald':'text-gold'"
-            >{{stats.quran_ready?tr.ready:tr.loadingIndex}}<bdi v-if="!stats.quran_ready && stats.progress"> ({{stats.progress}})</bdi></span
-          >
-        </div>
-
-        <section class="mt-5" v-if="showBookmarks">
-          <div class="flex items-center justify-between gap-2 mb-3">
+        <section class="mt-3" v-if="showBookmarks">
+          <div class="flex items-center justify-between gap-2 mb-2">
             <h2 :class="sectionLabel">{{tr.bookmarks}} ({{fmt(bookmarks.length)}})</h2>
             <play-all :verses="bookmarkList"></play-all>
           </div>
-          <div v-if="bookmarks.length" class="flex flex-col gap-4">
+          <div v-if="bookmarks.length" class="flex flex-col gap-3">
             <template v-for="b in bookmarks" :key="b.ref">
               <verse-card v-if="bookmarkCards[b.ref]" :v="bookmarkCards[b.ref]"></verse-card>
-              <div v-else-if="bookmarkCards[b.ref]===false" class="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-5 py-3 text-sm">
+              <div v-else-if="bookmarkCards[b.ref]===false" class="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
                 <bdi class="text-gold font-semibold">{{b.ref}}</bdi>
                 <button :class="secondaryBtn" @click="bookmarks=bookmarks.filter((x)=>x!==b)">{{tr.removeBookmark}}</button>
               </div>
@@ -102,28 +103,31 @@
           <div class="text-sm text-ink-3" v-else>{{tr.noBookmarks}}</div>
         </section>
 
-        <div class="flex items-center justify-between gap-2.5 mt-5 mb-4">
-          <seg-group :items="named(intents)" :model-value="mode" @update:model-value="go"></seg-group>
-          <button
-            class="flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors shrink-0"
-            :class="exploring?'bg-gold/10 text-gold border-gold/40':'text-ink-3 border-line bg-surface-2 hover:text-gold hover:border-gold/40'"
-            @click="toggleExplore"
-            :title="tr.explore"
-            :aria-pressed="exploring"
+        <div class="flex flex-wrap items-center gap-2.5 my-3">
+          <div class="flex items-center gap-2.5 max-sm:w-full">
+            <seg-group class="max-sm:flex-1 min-w-0" :items="named(intents)" :model-value="mode" @update:model-value="go"></seg-group>
+            <button
+              class="flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors shrink-0"
+              :class="exploring?'bg-gold/10 text-gold border-gold/40':'text-ink-3 border-line bg-surface-2 hover:text-gold hover:border-gold/40'"
+              @click="toggleExplore"
+              :title="tr.explore"
+              :aria-pressed="exploring"
+            >
+              <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2">
+                <circle cx="12" cy="12" r="3.2" />
+                <path d="M12 2v3.4M12 18.6V22M2 12h3.4M18.6 12H22M4.9 4.9l2.4 2.4M16.7 16.7l2.4 2.4M19.1 4.9l-2.4 2.4M7.3 16.7l-2.4 2.4" />
+              </svg>
+              <span class="max-sm:hidden">{{tr.explore}}</span>
+            </button>
+          </div>
+          <seg-group v-if="exploring" :items="named(explores)" :model-value="mode" @update:model-value="go"></seg-group>
+          <div
+            v-else
+            class="flex-1 basis-128 min-w-0 flex items-center gap-1.5 bg-surface border border-line rounded-2xl px-2 focus-within:border-gold/50 focus-within:ring-4 focus-within:ring-gold/10 transition-colors"
           >
-            <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2">
-              <circle cx="12" cy="12" r="3.2" />
-              <path d="M12 2v3.4M12 18.6V22M2 12h3.4M18.6 12H22M4.9 4.9l2.4 2.4M16.7 16.7l2.4 2.4M19.1 4.9l-2.4 2.4M7.3 16.7l-2.4 2.4" />
-            </svg>
-            <span class="max-sm:hidden">{{tr.explore}}</span>
-          </button>
-        </div>
-
-        <div class="relative mb-3.5" v-if="!exploring">
-          <div class="flex items-center gap-1.5 bg-surface border border-line rounded-2xl px-3 focus-within:border-gold/50 focus-within:ring-4 focus-within:ring-gold/10 transition-colors">
             <seg-group
               small
-              class="me-1.5 shrink-0"
+              class="shrink-0"
               v-if="mode==='search'"
               :items="[{id:'quran',label:tr.sourceQuran},{id:'hadith',label:tr.sourceHadith}]"
               v-model="source"
@@ -138,7 +142,7 @@
               :dir="isArabic(query)?'rtl':'ltr'"
               @keydown.enter="search"
               @keydown.escape="query=''"
-              class="flex-1 min-w-0 py-3 text-base text-start bg-transparent outline-none placeholder:text-ink-3"
+              class="flex-1 min-w-0 px-1 py-2.5 text-base text-start bg-transparent outline-none placeholder:text-ink-3"
               :class="isArabic(query)&&'font-ar text-lg'"
             />
             <button
@@ -164,19 +168,15 @@
               <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-bg fill-none stroke-2"><path :d="ICONS.search" /></svg>
             </button>
           </div>
-        </div>
-
-        <seg-group class="w-fit max-w-full mb-4" v-if="exploring" :items="named(explores)" :model-value="mode" @update:model-value="go"></seg-group>
-
-        <div v-if="mode==='qa'" class="-mt-1.5 mb-4 text-sm text-ink-3">
-          <label class="inline-flex items-center gap-2 cursor-pointer">
+          <label v-if="mode==='qa'" class="inline-flex items-center gap-2 text-sm text-ink-3 cursor-pointer">
             <input type="checkbox" v-model="onlineSearch" class="w-4 h-4 accent-gold" />
             {{tr.onlineTafsir}}
           </label>
         </div>
-        <div class="flex gap-2.5 mb-4 flex-wrap items-center" v-if="mode==='search' && searched">
+
+        <div class="flex gap-2.5 mb-3 flex-wrap items-center" v-if="mode==='search' && searched">
           <select
-            class="px-3 py-2 bg-surface border border-line-2 rounded-xl text-sm text-ink focus:border-gold/40"
+            class="px-3 py-1.5 bg-surface border border-line-2 rounded-xl text-sm text-ink focus:border-gold/40"
             v-if="source==='quran'"
             v-model.number="surahFilter"
             @change="search()"
@@ -186,31 +186,34 @@
             <option v-for="n in 114" :value="n">{{n}}. {{surahName(n)||tr.surah+' '+n}}</option>
           </select>
           <span class="text-xs text-ink-3" v-if="results.length">{{fmt(results.length)}} {{noun('results',results.length)}}</span>
+          <play-all class="ms-auto" :verses="results"></play-all>
         </div>
 
-        <div v-if="!results.length && !loading && !searched && !exploring">
-          <div v-if="mode==='search' && wirdStarts.length" class="mb-6">
-            <div :class="sectionLabel" class="mb-3">{{tr.dailyPortion}}</div>
-            <button type="button" class="w-full flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-start hover:border-gold/40 transition-colors" @click="openWird">
+        <div v-if="!results.length && !loading && !searched && !exploring" class="grid gap-x-3 gap-y-4" :class="dailyVerse&&mode==='search'&&'lg:grid-cols-[1fr_2fr] lg:grid-rows-[auto_1fr]'">
+          <div v-if="mode==='search' && wirdStarts.length">
+            <div :class="sectionLabel" class="mb-2">{{tr.dailyPortion}}</div>
+            <button type="button" class="w-full flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-start hover:border-gold/40 transition-colors" @click="openWird">
               <span class="font-display text-xl font-bold text-gold whitespace-nowrap">{{portionName(wirdAt)}}</span>
               <span class="text-xs text-ink-3 truncate">{{wirdDone?tr.wirdDoneToday:verseLabel(wirdResume||wirdRange[0])}}</span>
               <span class="ms-auto text-xs font-semibold text-gold whitespace-nowrap">{{wirdResume?tr.continue:tr.read}}</span>
             </button>
           </div>
-          <div v-if="dailyVerse && mode==='search'" class="mb-6">
-            <div :class="sectionLabel" class="mb-3">{{tr.dailyVerse}}</div>
+          <div v-if="dailyVerse && mode==='search'" class="lg:col-start-2 lg:row-start-1 lg:row-span-2">
+            <div :class="sectionLabel" class="mb-2">{{tr.dailyVerse}}</div>
             <verse-card :v="dailyVerse"></verse-card>
           </div>
-          <div :class="sectionLabel" class="mb-3">{{tr.tryLabel}}</div>
-          <div class="flex gap-2 flex-wrap">
-            <button
-              class="px-4 py-2 bg-surface text-ink-2 border border-line rounded-full text-sm shadow-sm hover:text-gold hover:shadow transition"
-              v-for="s in chips"
-              :key="s.q"
-              @click="go(s.mode||'search',{query:s.q,source:s.source})"
-            >
-              {{ar?s.labelAr:s.label}}
-            </button>
+          <div>
+            <div :class="sectionLabel" class="mb-2">{{tr.tryLabel}}</div>
+            <div class="flex gap-2 flex-wrap">
+              <button
+                class="px-3.5 py-1.5 bg-surface text-ink-2 border border-line rounded-full text-sm shadow-sm hover:text-gold hover:shadow transition"
+                v-for="s in chips"
+                :key="s.q"
+                @click="go(s.mode||'search',{query:s.q,source:s.source})"
+              >
+                {{ar?s.labelAr:s.label}}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -228,39 +231,43 @@
           <span>{{tr[error]||tr.requestFailed}}<template v-if="errorDetail"> ({{errorDetail}})</template></span>
         </div>
 
-        <div class="flex flex-col gap-4" v-if="!loading && !error">
+        <div class="flex flex-col gap-3" v-if="!loading && !error">
           <template v-if="(mode==='qa'||mode==='reflect') && qaAnswer">
-            <div class="rounded-2xl border border-gold/30 bg-gold/10 p-5" v-if="qaAnswer.answer">
-              <div class="text-2xs tracking-widest uppercase text-gold font-semibold mb-2.5">
-                {{tr.answer}}{{tr.sep}}{{tr.groundedIn}} {{fmt(qaAnswer.citations?.length||0)}} {{noun('sources',qaAnswer.citations?.length||0)}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
-                  >+ {{tr.tafsirIbnKathir}}</span
-                >
+            <div class="grid items-start gap-3" :class="qaAnswer.answer&&qaAnswer.citations?.length&&'lg:grid-cols-[2fr_3fr]'">
+              <div class="rounded-2xl border border-gold/30 bg-gold/10 p-4 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" v-if="qaAnswer.answer">
+                <div class="text-2xs tracking-widest uppercase text-gold font-semibold mb-2">
+                  {{tr.answer}}{{tr.sep}}{{tr.groundedIn}} {{fmt(qaAnswer.citations?.length||0)}} {{noun('sources',qaAnswer.citations?.length||0)}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
+                    >+ {{tr.tafsirIbnKathir}}</span
+                  >
+                </div>
+                <div class="text-ink leading-relaxed whitespace-pre-line [unicode-bidi:plaintext]" v-html="mdLite(qaAnswer.answer)"></div>
               </div>
-              <div class="text-ink leading-relaxed" v-html="mdLite(qaAnswer.answer)"></div>
+              <div class="flex flex-col gap-3 min-w-0" v-if="qaAnswer.citations?.length">
+                <div class="flex items-center justify-between gap-2">
+                  <div :class="sectionLabel">{{tr.sourcesH}}</div>
+                  <play-all :verses="qaAnswer.citations"></play-all>
+                </div>
+                <verse-card v-for="(r,i) in qaAnswer.citations" :key="i" :v="r"></verse-card>
+              </div>
             </div>
-            <div class="flex items-center justify-between gap-2 mt-1" v-if="qaAnswer.citations?.length">
-              <div :class="sectionLabel">{{tr.sourcesH}}</div>
-              <play-all :verses="qaAnswer.citations"></play-all>
-            </div>
-            <verse-card v-for="(r,i) in qaAnswer.citations" :key="i" :v="r"></verse-card>
           </template>
 
           <template v-else-if="mode==='count' && countResult">
-            <div class="text-center py-6">
-              <div class="font-display text-6xl font-bold text-gold">{{fmt(countResult.count)}}</div>
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div class="font-display text-4xl leading-none font-bold text-gold">{{fmt(countResult.count)}}</div>
               <div class="text-sm text-ink-2">{{noun('times',countResult.count)}}</div>
-              <div class="text-sm text-ink-3 mt-1">
+              <div class="text-sm text-ink-3">
                 &ldquo;<bdi>{{countResult.word}}</bdi>&rdquo; {{tr.appearsIn}} {{fmt(countResult.total_verses_with_word)}} {{noun('verses',countResult.total_verses_with_word)}}
               </div>
+              <play-all class="ms-auto" :verses="countResult.examples"></play-all>
             </div>
-            <play-all :verses="countResult.examples"></play-all>
             <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="e"></verse-card>
           </template>
 
           <template v-else-if="mode==='themes' && themes">
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
               <button
-                class="rounded-2xl border border-line bg-surface p-4 text-start hover:border-gold/40 transition-colors"
+                class="flex flex-col rounded-2xl border border-line bg-surface p-3 text-start hover:border-gold/40 transition-colors"
                 v-for="(t,id) in themes"
                 :key="id"
                 @click="go('search',{query:t.keywords.join(' ')})"
@@ -276,64 +283,66 @@
 
           <template v-else-if="mode==='analytics' && analytics">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div class="rounded-2xl border border-line bg-surface p-4 text-center" v-for="t in analyticsTiles" :key="t.label">
+              <div class="rounded-2xl border border-line bg-surface px-3 py-2 text-center" v-for="t in analyticsTiles" :key="t.label">
                 <div class="font-display text-3xl font-bold text-gold">{{fmt(t.value)}}</div>
-                <div class="text-xs text-ink-3 mt-1">{{tr[t.label]}}</div>
+                <div class="text-xs text-ink-3">{{tr[t.label]}}</div>
               </div>
             </div>
-            <h3 class="font-display text-xl font-semibold text-ink mt-2">{{tr.themeDist}}</h3>
-            <div class="flex flex-col gap-1">
-              <button
-                class="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-surface-2 transition-colors"
-                v-for="(val,theme) in analytics.themes"
-                :key="theme"
-                @click="go('search',{query:tr.themeNames[theme]||theme})"
-              >
-                <span class="w-28 text-xs text-ink-2 text-start shrink-0">{{tr.themeNames[theme]||theme}}</span>
-                <span class="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden"><span class="block h-full rounded-full bg-gold" :style="{width:distPct(val)+'%'}"></span></span>
-                <span class="text-xs text-ink-3 w-10 text-end">{{fmt(val)}}</span>
-              </button>
+            <div class="grid lg:grid-cols-2 gap-x-6 gap-y-3">
+              <div>
+                <h3 class="font-display text-xl font-semibold text-ink mb-2">{{tr.themeDist}}</h3>
+                <div class="flex flex-col gap-1">
+                  <button
+                    class="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-surface-2 transition-colors"
+                    v-for="(val,theme) in analytics.themes"
+                    :key="theme"
+                    @click="go('search',{query:tr.themeNames[theme]||theme})"
+                  >
+                    <span class="w-36 text-xs text-ink-2 text-start shrink-0">{{tr.themeNames[theme]||theme}}</span>
+                    <span class="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden"><span class="block h-full rounded-full bg-gold" :style="{width:distPct(val)+'%'}"></span></span>
+                    <span class="text-xs text-ink-3 w-10 text-end">{{fmt(val)}}</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <h3 class="font-display text-xl font-semibold text-ink mb-2">{{tr.wordCloud}}</h3>
+                <img :src="analytics.wordcloud" class="w-full rounded-2xl border border-line" :alt="tr.wordCloud" />
+              </div>
             </div>
-            <h3 class="font-display text-xl font-semibold text-ink mt-2 mb-3">{{tr.wordCloud}}</h3>
-            <img :src="analytics.wordcloud" class="w-full rounded-2xl border border-line" :alt="tr.wordCloud" />
           </template>
 
           <template v-else-if="mode==='browse'">
             <div v-if="!browse">
-              <div v-if="wirdStarts.length" class="mb-6">
-                <div :class="sectionLabel" class="mb-3">{{tr.dailyPortion}}</div>
-                <div class="rounded-2xl border border-line bg-surface p-5">
-                  <div class="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                    <select :class="inlineSelect" class="text-xs text-ink-2" :value="wird.unit" @change="setWirdUnit($event.target.value)" :aria-label="tr.dailyAmount">
-                      <option v-for="u in WIRD_UNITS" :key="u.id" :value="u.id">{{u[lang]}}</option>
-                    </select>
-                    <span class="ms-auto flex gap-3 text-xs text-ink-3">
-                      <span v-if="wirdStreak">{{tr.streak}}: <bdi class="font-semibold text-ink-2">{{wirdStreak}}</bdi></span>
-                      <span v-if="wird.khatms">{{tr.khatms}}: <bdi class="font-semibold text-ink-2">{{wird.khatms}}</bdi></span>
-                    </span>
-                  </div>
-                  <div class="flex items-baseline gap-x-3 flex-wrap mt-1">
+              <div v-if="wirdStarts.length" class="mb-3">
+                <div :class="sectionLabel" class="mb-2">{{tr.dailyPortion}}</div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3">
+                  <div class="flex items-baseline gap-x-3 flex-wrap">
                     <select :class="inlineSelect" class="font-display text-2xl font-bold text-gold" :value="wirdAt" @change="setWirdPortion($event.target.value)" :aria-label="tr.currentPortion">
                       <option v-for="(p,k) in wirdStarts" :key="p" :value="k">{{portionName(k)}}</option>
                     </select>
                     <bdi class="text-xs text-ink-3">{{wirdAt+1}} / {{wirdStarts.length}}</bdi>
+                    <span class="text-xs text-ink-3">{{verseLabel(wirdRange[0])}} – {{verseLabel(wirdRange[1])}}</span>
                   </div>
-                  <div class="text-xs text-ink-3 mt-1">{{verseLabel(wirdRange[0])}} – {{verseLabel(wirdRange[1])}}</div>
-                  <div class="h-2 rounded-full bg-surface-2 overflow-hidden mt-3">
+                  <select :class="inlineSelect" class="text-xs text-ink-2" :value="wird.unit" @change="setWirdUnit($event.target.value)" :aria-label="tr.dailyAmount">
+                    <option v-for="u in WIRD_UNITS" :key="u.id" :value="u.id">{{u[lang]}}</option>
+                  </select>
+                  <span class="text-xs text-ink-3" v-if="wirdStreak">{{tr.streak}}: <bdi class="font-semibold text-ink-2">{{wirdStreak}}</bdi></span>
+                  <span class="text-xs text-ink-3" v-if="wird.khatms">{{tr.khatms}}: <bdi class="font-semibold text-ink-2">{{wird.khatms}}</bdi></span>
+                  <div class="flex-1 basis-40 h-2 rounded-full bg-surface-2 overflow-hidden">
                     <div class="h-full rounded-full bg-gold transition-all" :style="{width:(wirdAt/wirdStarts.length*100)+'%'}"></div>
                   </div>
-                  <div class="text-sm text-ink-2 mt-3" v-if="wirdDone||wirdResume">{{wirdDone?tr.wirdDoneToday:tr.continueFrom+' '+verseLabel(wirdResume)}}</div>
-                  <div class="flex gap-2 mt-4 flex-wrap">
+                  <span class="text-sm text-ink-2" v-if="wirdDone||wirdResume">{{wirdDone?tr.wirdDoneToday:tr.continueFrom+' '+verseLabel(wirdResume)}}</span>
+                  <div class="flex gap-2 flex-wrap">
                     <button class="px-4 py-2 rounded-lg bg-gold text-bg text-xs font-semibold hover:opacity-90 transition-opacity" @click="openWird">{{wirdResume?tr.continue:tr.read}}</button>
                     <button :class="secondaryBtn" @click="completeWird">{{tr.markDone}}</button>
                   </div>
                 </div>
               </div>
-              <seg-group class="w-fit mb-3.5" :items="[{id:'surah',label:tr.surahs},{id:'juz',label:tr.juz}]" v-model="browseTab"></seg-group>
-              <div class="grid grid-cols-3 gap-2.5" :class="browseTab==='surah'?'sm:grid-cols-4':'sm:grid-cols-5'">
+              <seg-group class="w-fit mb-3" :items="[{id:'surah',label:tr.surahs},{id:'juz',label:tr.juz}]" v-model="browseTab"></seg-group>
+              <div class="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
                 <button
                   type="button"
-                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-start hover:border-gold/40 transition-colors"
+                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-start hover:border-gold/40 transition-colors"
                   v-for="n in browseTab==='surah'?114:30"
                   :key="browseTab+n"
                   @click="openBrowse({kind:browseTab,n})"
@@ -348,17 +357,17 @@
               </div>
             </div>
             <div v-else>
-              <div class="flex items-center gap-2 flex-wrap mb-4">
+              <div class="flex items-center gap-2 flex-wrap mb-2">
                 <button class="flex items-center gap-1.5 text-xs text-ink-2 px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" @click="browse=null">
                   <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2 rtl:-scale-x-100"><path d="M19 12H5M12 19l-7-7 7-7" /></svg> {{tr.back}}
                 </button>
                 <play-all :verses="browseVerses"></play-all>
                 <span class="text-xs text-ink-3">{{browseTitle(browse)}}{{tr.sep}}{{fmt(browseVerses.length)}} {{noun('verses',browseVerses.length)}}</span>
               </div>
-              <div class="flex flex-col gap-4" data-browse>
+              <div class="flex flex-col gap-3" data-browse>
                 <verse-card v-for="v in browseVerses" :key="verseKey(v)" :v="v"></verse-card>
               </div>
-              <div class="flex justify-center mt-4" v-if="browseVerses.length">
+              <div class="flex justify-center mt-3" v-if="browseVerses.length">
                 <button :class="secondaryBtn" v-if="inWird" @click="completeWird">{{tr.markDone}}</button>
                 <button :class="secondaryBtn" v-else-if="browseNext" @click="openBrowse(browseNext)">{{tr.next}}: {{browseTitle(browseNext)}}</button>
               </div>
@@ -366,25 +375,26 @@
           </template>
 
           <template v-else>
-            <play-all :verses="results"></play-all>
-            <verse-card v-for="(r,i) in results" :key="i" :v="r"></verse-card>
+            <div class="grid gap-3" :class="source==='hadith'&&'lg:grid-cols-2'" v-if="results.length">
+              <verse-card v-for="(r,i) in results" :key="i" :v="r"></verse-card>
+            </div>
           </template>
 
-          <div class="text-center py-12 text-ink-3" v-if="empty">
+          <div class="text-center py-6 text-ink-3" v-if="empty">
             <svg viewBox="0 0 24 24" class="w-9 h-9 mx-auto stroke-current fill-none stroke-1 opacity-50"><path :d="ICONS.search" /></svg>
-            <h3 class="font-display text-xl font-semibold text-ink-2 mt-3">{{tr.nothing}}</h3>
+            <h3 class="font-display text-xl font-semibold text-ink-2 mt-2">{{tr.nothing}}</h3>
             <p class="text-sm mt-1">{{tr.tryOther}}</p>
           </div>
         </div>
 
-        <div class="text-center text-xs text-ink-3 mt-16">
+        <div class="flex flex-wrap justify-between gap-x-6 gap-y-1 text-xs text-ink-3 mt-6">
           <p>{{tr.footer}}</p>
-          <p class="mt-1">{{tr.countSource}} <a href="https://tanzil.net" class="underline underline-offset-2 hover:text-gold">{{tr.tanzil}}</a></p>
+          <p>{{tr.countSource}} <a href="https://tanzil.net" class="underline underline-offset-2 hover:text-gold">{{tr.tanzil}}</a></p>
         </div>
       </main>
 
       <div class="fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur" v-if="nowPlaying">
-        <div class="max-w-3xl mx-auto px-5 py-3 flex items-center gap-2">
+        <div class="max-w-page mx-auto px-4 py-2 flex items-center gap-2">
           <button :class="ghostBtn()" v-if="queue.length>1" @click="playAt(Math.max(queueAt-1,0))" :title="tr.previous" :aria-label="tr.previous">
             <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current rtl:-scale-x-100"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
           </button>
@@ -405,11 +415,11 @@
               <bdi>{{verseLabel(nowKey)}}</bdi><bdi class="text-ink-3 font-normal mx-2" v-if="queue.length>1">{{queueAt+1}} / {{queue.length}}</bdi>
             </button>
             <div class="flex items-center gap-1.5 text-xs text-ink-3">
-              <select :class="inlineSelect" class="hover:text-ink" v-model="reciterAudio" :aria-label="tr.reciter" :title="tr.reciter">
+              <select :class="inlineSelect" class="min-w-0 text-ellipsis hover:text-ink" v-model="reciterAudio" :aria-label="tr.reciter" :title="tr.reciter">
                 <option v-for="r in RECITERS" :key="r.audio" :value="r.audio">{{r[lang]}}</option>
               </select>
               <span aria-hidden="true">&middot;</span>
-              <select :class="inlineSelect" class="hover:text-ink" v-model.number="repeat" :aria-label="tr.repeat" :title="tr.repeat">
+              <select :class="inlineSelect" class="shrink-0 hover:text-ink" v-model.number="repeat" :aria-label="tr.repeat" :title="tr.repeat">
                 <option v-for="n in REPEATS" :key="n" :value="n">{{n===1?tr.noRepeat:tr.repeat+' '+(n?n+'×':'∞')}}</option>
               </select>
             </div>
@@ -424,7 +434,7 @@
         role="status"
         aria-live="polite"
         class="fixed left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-ink text-bg text-sm font-medium shadow-lg transition-all duration-300 z-50"
-        :class="[toast?'opacity-100 translate-y-0':'opacity-0 translate-y-4 pointer-events-none',nowPlaying?'bottom-24':'bottom-6']"
+        :class="[toast?'opacity-100 translate-y-0':'opacity-0 translate-y-4 pointer-events-none',nowPlaying?'bottom-20':'bottom-6']"
       >
         {{tr[toast]}}
       </div>
@@ -463,8 +473,8 @@
         emits: ["update:modelValue"],
         setup: () => ({ seg: inject("ctx").seg }),
         template: `
-  <div class="flex bg-surface-2 border border-line rounded-full overflow-x-auto" :class="small?'gap-0.5 p-0.5':'gap-1 p-1.5'">
-    <button class="rounded-full text-xs whitespace-nowrap transition-colors" :class="[small?'px-3 py-1.5':'px-4 py-2',seg(modelValue===i.id)]" :aria-pressed="modelValue===i.id" v-for="i in items" :key="i.id" @click="$emit('update:modelValue',i.id)">{{i.label}}</button>
+  <div class="flex bg-surface-2 border border-line rounded-full overflow-x-auto" :class="small?'gap-0.5 p-0.5':'gap-0.5 p-1 sm:gap-1 sm:p-1.5'">
+    <button class="grow rounded-full text-xs whitespace-nowrap transition-colors" :class="[small?'px-3 py-1.5':'px-2.5 sm:px-4 py-2',seg(modelValue===i.id)]" :aria-pressed="modelValue===i.id" v-for="i in items" :key="i.id" @click="$emit('update:modelValue',i.id)">{{i.label}}</button>
   </div>`,
       };
 
@@ -502,37 +512,41 @@
           return { ...ctx, STUDY, key, panel, studyOpen, openStudy, shareOpen, toggleShare, words, reciting, bookmark };
         },
         template: `
-      <div class="rounded-2xl border bg-surface p-5 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
-        <div class="flex justify-between items-center gap-2 mb-3">
+      <div class="@container rounded-2xl border bg-surface px-4 py-3 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
+        <div class="flex flex-wrap items-center gap-x-2 mb-1">
           <button type="button" class="text-sm font-semibold text-gold text-start hover:underline" v-if="key" @click="openVerse(key)"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{key}}</button>
           <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score" :title="tr.relevance" :aria-label="tr.relevance+' '+pct(v.score)">{{pct(v.score)}}</span>
+          <div class="flex gap-1 ms-auto" v-if="key||v.collection">
+            <button :class="ghostBtn()" v-if="key" @click="playAudio(v)" :title="playingVerse===key?tr.pause:tr.listen" :aria-label="playingVerse===key?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path :d="playingVerse===key?ICONS.pause:ICONS.play"/></svg></button>
+            <button class="flex items-center gap-1.5 px-2 @md:px-3 py-2 rounded-lg text-xs font-semibold transition-colors" v-if="key" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :title="tr.study" :aria-expanded="studyOpen" @click="openStudy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> <span class="@max-md:sr-only">{{tr.study}}</span></button>
+            <button :class="ghostBtn(bookmark)" @click="toggleBookmark(v)" :title="tr.save" :aria-label="tr.save" :aria-pressed="!!bookmark"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path :d="ICONS.bookmark"/></svg></button>
+            <button :class="ghostBtn(shareOpen,'bg-gold/10 text-gold')" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share" :aria-label="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+          </div>
         </div>
-        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" lang="ar" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':key&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="key&&w.n&&playWord(v,w.n)">{{w.t}}</span>{{' '}}</template></div>
-        <div class="text-base leading-relaxed text-ink" dir="ltr" lang="en" v-else-if="v.text">{{v.text}}</div>
-        <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" lang="en" v-if="v.translation">{{v.translation}}</div>
-        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="key||v.collection">
-          <button :class="ghostBtn()" v-if="key" @click="playAudio(v)" :title="playingVerse===key?tr.pause:tr.listen" :aria-label="playingVerse===key?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path :d="playingVerse===key?ICONS.pause:ICONS.play"/></svg></button>
-          <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" v-if="key" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="studyOpen" @click="openStudy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
-          <button :class="ghostBtn(bookmark)" @click="toggleBookmark(v)" :title="tr.save" :aria-label="tr.save" :aria-pressed="!!bookmark"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path :d="ICONS.bookmark"/></svg></button>
-          <button :class="ghostBtn(shareOpen,'bg-gold/10 text-gold')" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share" :aria-label="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+        <div dir="rtl" :class="v.text&&v.translation&&'grid items-baseline gap-x-8 @3xl:grid-cols-2'">
+        <div class="font-ar pt-2 text-3xl leading-loose text-right text-ink" dir="rtl" lang="ar" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':key&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="key&&w.n&&playWord(v,w.n)">{{w.t}}</span>{{' '}}</template></div>
+        <div class="text-base leading-relaxed text-ink @4xl:columns-2 gap-8 orphans-3 widows-3" dir="ltr" lang="en" v-else-if="v.text">{{v.text}}</div>
+        <div class="text-sm @3xl:text-base leading-relaxed text-ink-2" dir="ltr" lang="en" v-if="v.translation">{{v.translation}}</div>
         </div>
-        <textarea v-if="bookmark" v-model="bookmark.note" :placeholder="tr.reflection" :aria-label="tr.reflection" rows="2" :dir="isArabic(bookmark.note)?'rtl':'ltr'" class="w-full box-border mt-3 bg-surface-2 border border-line-2 rounded-lg px-3 py-2 font-ui text-xs leading-relaxed text-ink resize-y focus:border-gold/40"></textarea>
-        <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
-          <img :src="pictureUrl(v)" :alt="refLabel(v)" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
+        <textarea v-if="bookmark" v-model="bookmark.note" :placeholder="tr.reflection" :aria-label="tr.reflection" rows="1" :dir="isArabic(bookmark.note)?'rtl':'ltr'" class="block w-full field-sizing-content mt-2 bg-surface-2 border border-line-2 rounded-lg px-3 py-2 font-ui text-xs leading-relaxed text-ink resize-y focus:border-gold/40"></textarea>
+        <div class="flex flex-col @xl:flex-row gap-3 mt-3 pt-3 border-t border-line" v-if="shareOpen">
+          <img :src="pictureUrl(v)" :alt="refLabel(v)" class="w-full @xl:w-80 h-auto self-start rounded-xl border border-line bg-surface-2" />
+          <div class="flex flex-col gap-3">
           <div class="flex flex-wrap gap-1.5">
             <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-ink-2 bg-surface-2 hover:text-gold transition-colors" v-for="a in shareActions" :key="a.label" @click="a.run(v)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2" stroke-linecap="round" stroke-linejoin="round"><path :d="a.icon"/></svg> {{tr[a.label]}}</button>
           </div>
           <div class="flex flex-wrap gap-2">
             <a class="w-10 h-10 rounded-full grid place-items-center bg-surface-2 text-ink hover:scale-105 active:scale-95 transition-transform" v-for="app in shareApps(v)" :key="app.name" :href="app.href" :target="app.href.startsWith('https')?'_blank':null" rel="noopener" :title="app.name" :aria-label="app.name" :style="{color:app.color}"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path :d="app.icon"/></svg></a>
           </div>
+          </div>
         </div>
-        <div class="mt-3.5 pt-3.5 border-t border-line" v-if="studyOpen && key">
-          <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-wrap gap-3 mt-3 pt-3 border-t border-line" v-if="studyOpen && key">
+          <div class="flex flex-wrap gap-1.5 w-full">
             <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" v-for="p in STUDY" :key="p.id" :aria-pressed="panel(p)!==undefined" :class="panel(p)!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="togglePanel(p,key)">{{tr[p.chip||p.label]}}</button>
           </div>
           <template v-for="p in STUDY" :key="p.id">
-            <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="panel(p)!==undefined">
+            <div class="grow p-3 bg-gold/10 border border-gold/30 rounded-xl" :class="p.id==='words'?'basis-full':'basis-72 @3xl:max-h-96 @3xl:overflow-y-auto'" v-if="panel(p)!==undefined">
               <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr[p.label]}}</div>
               <div v-if="!panel(p)" class="flex justify-center py-2 text-gold"><span :class="spinner"></span></div>
               <div v-else-if="p.id==='words'" class="flex flex-wrap gap-1.5" dir="rtl"><button type="button" class="flex flex-col items-center border rounded-lg px-2.5 py-1.5 min-w-11 transition-colors" :class="wi+1===reciting?'bg-gold/20 border-gold':'bg-surface border-gold/30 hover:border-gold'" @click="playWord(v,wi+1)" v-for="(w,wi) in panel(p)" :key="wi"><span class="font-ar text-xl leading-normal text-ink" lang="ar">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr" lang="en">{{w.en}}</span></button></div>

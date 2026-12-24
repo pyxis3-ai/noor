@@ -73,6 +73,7 @@
   --font-display: "Cormorant Garamond", Georgia, serif;
   --font-ar: "Amiri", "Scheherazade New", serif;
   --text-2xs: 0.6875rem;
+  --container-page: 96rem;
   --ease-noor: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

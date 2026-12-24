@@ -99,7 +99,7 @@
         text-decoration: underline;
       }
       .wrap {
-        max-width: 1080px;
+        max-width: 1536px;
         margin: 0 auto;
         padding: 0 24px;
       }
@@ -121,7 +121,7 @@
         border-bottom: 1px solid var(--line);
       }
       nav.bar .wrap {
-        height: 62px;
+        height: 54px;
       }
       .brand {
         font-family: var(--display);
@@ -182,35 +182,32 @@
       }
       header.hero {
         position: relative;
-        text-align: center;
-        padding: 86px 0 36px;
+        padding: 32px 0;
         overflow: hidden;
       }
       header.hero::before {
         content: "";
         position: absolute;
-        inset: -20% 0 auto;
+        inset: 0 0 auto;
         height: 520px;
         background: radial-gradient(50% 60% at 50% 0, rgba(220, 171, 78, 0.14), transparent 72%);
         pointer-events: none;
       }
       header.hero .glyph {
         position: relative;
-        font-size: 84px;
-        line-height: 1;
+        font-size: 56px;
+        line-height: 1.3;
         color: var(--gold-ink);
         text-shadow: 0 0 38px rgba(220, 171, 78, 0.3);
-        margin-bottom: 14px;
       }
       header.hero h1 {
         position: relative;
         font-family: var(--display);
         font-weight: 600;
-        font-size: clamp(40px, 6vw, 64px);
+        font-size: clamp(36px, 4.4vw, 64px);
         line-height: 1.04;
         letter-spacing: -0.01em;
-        margin: 0 auto 18px;
-        max-width: 780px;
+        margin: 0 0 14px;
       }
       header.hero h1 em {
         font-style: italic;
@@ -218,10 +215,12 @@
       }
       header.hero p.lead {
         position: relative;
-        font-size: 19px;
+        font-size: 18px;
         color: var(--muted);
-        max-width: 660px;
-        margin: 0 auto 30px;
+        margin: 0 0 22px;
+      }
+      header.hero p.lead .ar {
+        white-space: nowrap;
       }
       header.hero p.lead em {
         color: var(--text);
@@ -232,40 +231,50 @@
         display: inline-flex;
         gap: 13px;
         flex-wrap: wrap;
-        justify-content: center;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 24px 40px;
+        align-items: center;
+      }
+      .split.even {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
       }
       .shot-frame {
-        margin: 40px auto 0;
-        max-width: 980px;
+        position: relative;
         border: 1px solid var(--line);
         border-radius: 18px;
         overflow: hidden;
         box-shadow: 0 30px 80px -36px rgba(31, 26, 16, 0.22);
       }
-      .shot-frame img,
-      .pair img {
+      .shot-frame img {
         width: 100%;
         height: auto;
         display: block;
       }
-      .pair {
+      .shots {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 18px;
-        margin: 18px 0;
+        grid-template-columns: 2fr 1fr;
+        gap: 16px;
       }
-      .pair img {
-        border: 1px solid var(--line);
-        border-radius: 14px;
+      .shots .shot-frame:first-child {
+        grid-row: span 2;
+      }
+      .shots .shot-frame:first-child img {
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
       }
       .cap {
         text-align: center;
         color: var(--faint);
         font-size: 13.5px;
-        margin-top: 14px;
+        margin: 12px 0 0;
       }
       section {
-        padding: 62px 0;
+        padding: 36px 0;
         border-top: 1px solid var(--line);
       }
       section h2 {
@@ -273,13 +282,11 @@
         font-weight: 600;
         font-size: clamp(28px, 3.6vw, 40px);
         line-height: 1.1;
-        margin: 0 0 8px;
-        max-width: 620px;
+        margin: 0 0 6px;
       }
       section .sub {
         color: var(--muted);
-        max-width: 600px;
-        margin: 0 0 34px;
+        margin: 0 0 20px;
       }
       .feats {
         display: grid;
@@ -292,13 +299,13 @@
       }
       .feat {
         background: var(--bg);
-        padding: 26px 24px;
+        padding: 18px 20px;
       }
       .feat h3 {
         font-family: var(--display);
         font-weight: 600;
         font-size: 21px;
-        margin: 10px 0 7px;
+        margin: 0 0 4px;
       }
       .feat p {
         margin: 0;
@@ -307,8 +314,8 @@
         line-height: 1.6;
       }
       .built {
+        margin: 0;
         color: var(--muted);
-        max-width: 780px;
         font-size: 16px;
       }
       .built code {
@@ -319,17 +326,9 @@
         color: var(--gold-ink);
         font-family: ui-monospace, monospace;
       }
-      .support {
-        text-align: center;
-      }
-      .support h2,
-      .support .sub {
-        margin-inline: auto;
-      }
       .donate-row {
         display: flex;
         gap: 13px;
-        justify-content: center;
         flex-wrap: wrap;
       }
       .donate {
@@ -346,7 +345,7 @@
       }
       footer {
         border-top: 1px solid var(--line);
-        padding: 34px 0 56px;
+        padding: 20px 0;
         color: var(--faint);
         font-size: 14px;
       }
@@ -369,16 +368,24 @@
       footer nav a {
         color: var(--muted);
       }
-      @media (max-width: 760px) {
-        .feats,
-        .pair {
+      @media (max-width: 900px) {
+        .split,
+        .split.even {
           grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 760px) {
+        .feats {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .shots {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .shots .shot-frame:first-child {
+          grid-area: auto / span 2;
         }
         nav.bar .links a:not(.btn) {
           display: none;
-        }
-        header.hero .glyph {
-          font-size: 64px;
         }
       }
     </style>
@@ -400,16 +407,18 @@
     </nav>
 
     <header class="hero">
-      <div class="wrap">
-        <div class="glyph">نُور</div>
-        <h1>Search the Qur'an &amp; Hadith <em>by meaning.</em></h1>
-        <p class="lead">
-          Noor is AI semantic search over the Qur'an and Hadith. Ask in Arabic or English - <em>"verses about patience in adversity"</em>,
-          <em class="ar" lang="ar" dir="rtl">"حديث عن حقوق الجار"</em> - and get matches by meaning, not keyword, with cited and grounded answers.
-        </p>
-        <div class="cta">
-          <a class="btn primary" href="https://app.noor.pyxis3.ai">Launch Noor</a>
-          <a class="btn ghost" href="https://github.com/pyxis3-ai/noor">View source</a>
+      <div class="wrap split">
+        <div>
+          <div class="glyph">نُور</div>
+          <h1>Search the Qur'an &amp; Hadith <em>by meaning.</em></h1>
+          <p class="lead">
+            Noor is AI semantic search over the Qur'an and Hadith. Ask in Arabic or English - <em>"verses about patience in adversity"</em>,
+            <em class="ar" lang="ar" dir="rtl">"حديث عن حقوق الجار"</em> - and get matches by meaning, not keyword, with cited and grounded answers.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="https://app.noor.pyxis3.ai">Launch Noor</a>
+            <a class="btn ghost" href="https://github.com/pyxis3-ai/noor">View source</a>
+          </div>
         </div>
         <div class="shot-frame"><img src="screenshot-light.png" width="2560" height="1760" alt="Noor semantic search" loading="lazy" /></div>
       </div>
@@ -453,32 +462,31 @@
         <div class="wrap">
           <h2>Every claim, cited to its source.</h2>
           <p class="sub">Noor never answers from thin air - it retrieves first, then writes only from what it found, citing each verse and hadith inline.</p>
-          <div class="shot-frame"><img src="screenshot-qa.png" width="2560" height="1760" alt="Noor grounded Q&amp;A with inline citations" loading="lazy" /></div>
-          <div class="pair">
-            <img src="screenshot-light.png" width="2560" height="1760" alt="Noor - light theme" loading="lazy" />
-            <img src="screenshot-dark.png" width="2560" height="1760" alt="Noor - dark theme" loading="lazy" />
+          <div class="shots">
+            <div class="shot-frame"><img src="screenshot-qa.png" width="2560" height="1760" alt="Noor grounded Q&amp;A with inline citations" loading="lazy" /></div>
+            <div class="shot-frame"><img src="screenshot-light.png" width="2560" height="1760" alt="Noor - light theme" loading="lazy" /></div>
+            <div class="shot-frame"><img src="screenshot-dark.png" width="2560" height="1760" alt="Noor - dark theme" loading="lazy" /></div>
           </div>
           <p class="cap">Arabic and English, in light or dark.</p>
         </div>
       </section>
 
-      <section id="built">
-        <div class="wrap">
-          <h2>The whole index is one file.</h2>
-          <p class="built">
-            Multilingual embeddings in a <code>sqlite-vec</code> vector store - the entire corpus index is a single SQLite file, deployable on hardware as small as a Raspberry Pi. A
-            <code>FastAPI</code> backend, a single-file <code>Vue 3</code> frontend, and <code>nginx</code> at the edge. Q&amp;A and voice run server-side, so no model keys ever reach the browser.
-          </p>
-        </div>
-      </section>
-
-      <section class="support" id="support">
-        <div class="wrap">
-          <h2>Free, open, and ad-free.</h2>
-          <p class="sub">Noor has no tracking and no ads. If it's useful to you, you can support continued development - pay what you like, once or monthly.</p>
-          <div class="donate-row">
-            <a class="donate once" href="https://donate.stripe.com/3cI6oI7Gh1PG0eV8MJ5kk00">☕ Donate once</a>
-            <a class="donate month" href="https://buy.stripe.com/00wbJ2f8J51S9Pv1kh5kk01">💜 Sponsor monthly</a>
+      <section>
+        <div class="wrap split even">
+          <div id="built">
+            <h2>The whole index is one file.</h2>
+            <p class="built">
+              Multilingual embeddings in a <code>sqlite-vec</code> vector store - the entire corpus index is a single SQLite file, deployable on hardware as small as a Raspberry Pi. A
+              <code>FastAPI</code> backend, a single-file <code>Vue 3</code> frontend, and <code>nginx</code> at the edge. Q&amp;A and voice run server-side, so no model keys ever reach the browser.
+            </p>
+          </div>
+          <div id="support">
+            <h2>Free, open, and ad-free.</h2>
+            <p class="sub">Noor has no tracking and no ads. If it's useful to you, you can support continued development - pay what you like, once or monthly.</p>
+            <div class="donate-row">
+              <a class="donate once" href="https://donate.stripe.com/3cI6oI7Gh1PG0eV8MJ5kk00">☕ Donate once</a>
+              <a class="donate month" href="https://buy.stripe.com/00wbJ2f8J51S9Pv1kh5kk01">💜 Sponsor monthly</a>
+            </div>
           </div>
         </div>
       </section>

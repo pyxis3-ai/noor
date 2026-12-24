@@ -267,14 +267,6 @@
         padding: 62px 0;
         border-top: 1px solid var(--line);
       }
-      .eyebrow {
-        font-size: 12.5px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--green);
-        font-weight: 600;
-        margin-bottom: 12px;
-      }
       section h2 {
         font-family: var(--display);
         font-weight: 600;
@@ -300,13 +292,6 @@
       .feat {
         background: var(--bg);
         padding: 26px 24px;
-      }
-      .feat .tag {
-        font-size: 11px;
-        letter-spacing: 0.13em;
-        color: var(--gold);
-        font-weight: 700;
-        text-transform: uppercase;
       }
       .feat h3 {
         font-family: var(--display);
@@ -432,37 +417,30 @@
     <main>
       <section id="features">
         <div class="wrap">
-          <div class="eyebrow">What it does</div>
           <h2>Study by intent, not by keyword.</h2>
           <p class="sub">One interface over the Qur'an and the major Hadith collections - in Arabic or English.</p>
           <div class="feats">
             <div class="feat">
-              <span class="tag">Search</span>
               <h3>Semantic search</h3>
               <p>Ask in Arabic or English; get the closest verses and hadith ranked by meaning, not surface form.</p>
             </div>
             <div class="feat">
-              <span class="tag">Answers</span>
               <h3>Grounded Q&amp;A</h3>
               <p>Retrieves the most relevant passages, then writes a cited answer drawn from only those sources.</p>
             </div>
             <div class="feat">
-              <span class="tag">Voice</span>
               <h3>Voice search</h3>
               <p>Speak a question; it's transcribed and run through whichever mode you're in.</p>
             </div>
             <div class="feat">
-              <span class="tag">Reference</span>
               <h3>Reference lookup</h3>
               <p>A reference like <code>2:255</code> opens the verse in its surah.</p>
             </div>
             <div class="feat">
-              <span class="tag">Topics</span>
               <h3>Topic discovery</h3>
               <p>TF-IDF and clustering surface concepts and themes across the corpus.</p>
             </div>
             <div class="feat">
-              <span class="tag">Themes</span>
               <h3>Light &amp; dark</h3>
               <p>An Arabic and English interface that stays calm to read in either theme.</p>
             </div>
@@ -472,7 +450,6 @@
 
       <section id="answers">
         <div class="wrap">
-          <div class="eyebrow">Grounded answers</div>
           <h2>Every claim, cited to its source.</h2>
           <p class="sub">Noor never answers from thin air - it retrieves first, then writes only from what it found, citing each verse and hadith inline.</p>
           <div class="shot-frame"><img src="screenshot-qa.png" width="2560" height="1760" alt="Noor grounded Q&amp;A with inline citations" loading="lazy" /></div>
@@ -486,7 +463,6 @@
 
       <section id="built">
         <div class="wrap">
-          <div class="eyebrow">How it's built</div>
           <h2>The whole index is one file.</h2>
           <p class="built">
             Multilingual embeddings in a <code>sqlite-vec</code> vector store - the entire corpus index is a single SQLite file, deployable on hardware as small as a Raspberry Pi. A
@@ -497,7 +473,6 @@
 
       <section class="support" id="support">
         <div class="wrap">
-          <div class="eyebrow">Support &amp; sponsors</div>
           <h2>Free, open, and ad-free.</h2>
           <p class="sub">Noor has no tracking and no ads. If it's useful to you, you can support continued development - pay what you like, once or monthly.</p>
           <div class="donate-row">

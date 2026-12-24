@@ -41,10 +41,10 @@ def score(cases):
     )
 
 print(f"=== Noor retrieval eval @ {BASE} ===")
-print("\n[curated: query -> expected verse]")
-with open(os.path.join(HERE, "gold.json")) as f:
-    gold = json.load(f)
-score([(g["q"], g["expect"]) for g in gold])
+print("\n[curated: query -> expected verse, English then Arabic]")
+for name in ("gold.json", "gold-ar.json"):
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        score([(g["q"], g["expect"]) for g in json.load(f)])
 
 print("\n[self-retrieval: a verse's translation should retrieve itself]")
 pool = []

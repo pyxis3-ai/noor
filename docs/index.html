@@ -21,6 +21,33 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
+      @font-face {
+        font-family: "Cormorant Fallback";
+        font-weight: 500 700;
+        src: local("Georgia Bold"), local("Georgia-Bold");
+        size-adjust: 76.8%;
+        ascent-override: 120.3%;
+        descent-override: 37.4%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        font-weight: 400 500;
+        src: local("Arial"), local("Roboto");
+        size-adjust: 106.7%;
+        ascent-override: 90.8%;
+        descent-override: 22.6%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        font-weight: 600 700;
+        src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold");
+        size-adjust: 101.1%;
+        ascent-override: 95.8%;
+        descent-override: 23.9%;
+        line-gap-override: 0%;
+      }
       :root {
         --bg: #13110b;
         --panel: #1c190f;
@@ -34,9 +61,9 @@
         --green: #5aa98c;
         --gold-soft: rgba(220, 171, 78, 0.14);
         --green-soft: rgba(90, 169, 140, 0.13);
-        --display: "Cormorant Garamond", Georgia, serif;
+        --display: "Cormorant Garamond", "Cormorant Fallback", Georgia, serif;
         --arabic: "Amiri", serif;
-        --body: "Inter", system-ui, -apple-system, sans-serif;
+        --body: "Inter", "Inter Fallback", system-ui, -apple-system, sans-serif;
         --maxw: 1080px;
       }
       * {
@@ -106,12 +133,12 @@
         align-items: center;
         gap: 24px;
       }
-      nav.bar .links a {
+      nav.bar .links a:not(.btn) {
         color: var(--muted);
         font-size: 14px;
         font-weight: 500;
       }
-      nav.bar .links a:hover {
+      nav.bar .links a:not(.btn):hover {
         color: var(--text);
         text-decoration: none;
       }
@@ -215,6 +242,7 @@
       }
       .shot-frame img {
         width: 100%;
+        height: auto;
         display: block;
       }
       .pair {
@@ -225,6 +253,7 @@
       }
       .pair img {
         width: 100%;
+        height: auto;
         border: 1px solid var(--line);
         border-radius: 14px;
         display: block;
@@ -416,7 +445,7 @@
           <a class="btn primary" href="https://app.noor.pyxis3.ai">Launch Noor</a>
           <a class="btn ghost" href="https://github.com/pyxis3-ai/noor">View source</a>
         </div>
-        <div class="shot-frame"><img src="screenshot-dark.png" alt="Noor semantic search" loading="lazy" /></div>
+        <div class="shot-frame"><img src="screenshot-dark.png" width="2560" height="1760" alt="Noor semantic search" loading="lazy" /></div>
       </div>
     </header>
 
@@ -465,10 +494,10 @@
         <div class="eyebrow">Grounded answers</div>
         <h2>Every claim, cited to its source.</h2>
         <p class="sub">Noor never answers from thin air - it retrieves first, then writes only from what it found, citing each verse and hadith inline.</p>
-        <div class="shot-frame"><img src="screenshot-qa.png" alt="Noor grounded Q&amp;A with inline citations" loading="lazy" /></div>
+        <div class="shot-frame"><img src="screenshot-qa.png" width="2560" height="1760" alt="Noor grounded Q&amp;A with inline citations" loading="lazy" /></div>
         <div class="pair" style="margin-top: 18px">
-          <img src="screenshot-light.png" alt="Noor - light theme" loading="lazy" />
-          <img src="screenshot-dark.png" alt="Noor - dark theme" loading="lazy" />
+          <img src="screenshot-light.png" width="2560" height="1760" alt="Noor - light theme" loading="lazy" />
+          <img src="screenshot-dark.png" width="2560" height="1760" alt="Noor - dark theme" loading="lazy" />
         </div>
         <p class="cap">Arabic and English, in light or dark.</p>
       </div>

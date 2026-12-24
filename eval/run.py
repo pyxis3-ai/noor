@@ -1,27 +1,27 @@
 import json
 import os
 import random
+import time
 import urllib.request
 
 BASE = os.environ.get("NOOR_URL", "https://app.noor.pyxis3.ai").rstrip("/")
 HERE = os.path.dirname(__file__)
 
-def get(path, timeout=30):
-    with urllib.request.urlopen(BASE + path, timeout=timeout) as r:
+def call(req):
+    time.sleep(1)
+    with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
-def post(path, body, timeout=30):
-    req = urllib.request.Request(
-        BASE + path,
-        data=json.dumps(body).encode(),
-        method="POST",
-        headers={"Content-Type": "application/json"},
+def get(path):
+    return call(BASE + path)
+
+def post(path, body):
+    return call(
+        urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
 
 def search(q, limit=10):
-    d = post("/api/search", {"query": q, "limit": limit, "similarity_threshold": 0.0})
+    d = post("/api/search", {"query": q, "limit": limit})
     return [f"{x['surah']}:{x['ayah']}" for x in d.get("results", [])]
 
 def score(cases):
@@ -42,7 +42,8 @@ def score(cases):
 
 print(f"=== Noor retrieval eval @ {BASE} ===")
 print("\n[curated: query -> expected verse]")
-gold = json.load(open(os.path.join(HERE, "gold.json")))
+with open(os.path.join(HERE, "gold.json")) as f:
+    gold = json.load(f)
 score([(g["q"], g["expect"]) for g in gold])
 
 print("\n[self-retrieval: a verse's translation should retrieve itself]")

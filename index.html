@@ -33,10 +33,10 @@
   </head>
   <body class="font-ui bg-bg text-ink min-h-screen overflow-x-hidden antialiased transition-colors duration-300 ease-noor selection:bg-gold selection:text-bg">
     <div id="app">
-      <div class="max-w-3xl mx-auto px-5 pt-5 pb-28">
+      <main class="max-w-3xl mx-auto px-5 pt-5 pb-28">
         <header class="text-center pt-11 pb-2 relative">
-          <div class="font-ar text-6xl leading-none text-gold font-bold">&#1606;&#1608;&#1585;</div>
-          <div class="font-display text-3xl font-semibold tracking-wide text-ink">Noor</div>
+          <div class="font-ar text-6xl leading-none text-gold font-bold" lang="ar">&#1606;&#1608;&#1585;</div>
+          <h1 class="font-display text-3xl font-semibold tracking-wide text-ink">Noor</h1>
           <div class="flex justify-center my-2 text-gold/70">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M12 0l2.4 9.6L24 12l-9.6 2.4L12 24l-2.4-9.6L0 12l9.6-2.4z" /></svg>
           </div>
@@ -46,8 +46,9 @@
               class="w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 font-ui text-xs font-bold tracking-wide hover:text-gold hover:border-gold/40 transition-colors"
               @click="toggleLang"
               :title="tr.switchLang"
+              :aria-label="tr.switchLang"
             >
-              {{ar?'EN':'ع'}}
+              <span :lang="ar?'en':'ar'">{{ar?'EN':'ع'}}</span>
             </button>
             <button
               class="w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors"
@@ -64,9 +65,13 @@
               class="relative w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors"
               @click="showBookmarks=!showBookmarks"
               :title="tr.bookmarks"
+              :aria-label="tr.bookmarks"
+              :aria-expanded="showBookmarks"
             >
               <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
-              <span v-if="bookmarks.length" class="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full bg-gold text-bg text-2xs font-bold grid place-items-center">{{bookmarks.length}}</span>
+              <span v-if="bookmarks.length" aria-hidden="true" class="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full bg-gold text-bg text-2xs font-bold grid place-items-center"
+                >{{bookmarks.length}}</span
+              >
             </button>
           </div>
         </header>
@@ -74,13 +79,13 @@
         <div class="flex items-center justify-center gap-4 text-xs text-ink-3 mt-3" v-if="stats">
           <span class="flex items-center gap-1.5"
             ><span class="w-1.5 h-1.5 rounded-full" :class="stats.quran_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
-            <strong class="text-ink-2 font-semibold">{{fmt(stats.indexed_verses)}}</strong> {{tr.verses}}</span
+            <strong class="text-ink-2 font-semibold">{{fmt(stats.indexed_verses)}}</strong> {{noun('verses',stats.indexed_verses)}}</span
           >
           <span class="flex items-center gap-1.5"
             ><span class="w-1.5 h-1.5 rounded-full" :class="stats.hadith_ready?'bg-emerald':'bg-gold animate-pulse'"></span>
-            <strong class="text-ink-2 font-semibold">{{fmt(stats.total_hadiths)}}</strong> {{tr.hadith}}</span
+            <strong class="text-ink-2 font-semibold">{{fmt(stats.total_hadiths)}}</strong> {{noun('hadith',stats.total_hadiths)}}</span
           >
-          <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.status==='Ready'?'text-emerald':'text-gold'">{{stats.status==='Ready'?tr.ready:tr.loadingIndex}}</span>
+          <span class="px-2.5 py-0.5 rounded-full border border-line font-medium" :class="stats.quran_ready?'text-emerald':'text-gold'">{{stats.quran_ready?tr.ready:tr.loadingIndex}}</span>
         </div>
 
         <div class="mt-5 rounded-2xl border border-line bg-surface p-4" v-if="showBookmarks">
@@ -90,11 +95,11 @@
           <div v-if="bookmarks.length" class="flex flex-col gap-3">
             <div class="flex flex-col items-stretch gap-2.5" v-for="(b,i) in bookmarks" :key="b.ref">
               <div class="flex justify-between items-center gap-2.5">
-                <span class="cursor-pointer" @click="openRef(/^\d+:\d+$/.test(b.ref)?'quran':'hadith',b.ref)">
+                <button type="button" class="text-start hover:underline" @click="openRef(/^\d+:\d+$/.test(b.ref)?'quran':'hadith',b.ref)">
                   <strong class="text-gold">{{b.ref}}</strong>
-                  <span class="text-ink-3 ms-2.5">{{b.text?.slice(0,52)}}&hellip;</span>
-                </span>
-                <button class="text-danger p-1.5 rounded-lg hover:bg-surface-2 transition-colors" @click="removeBookmark(i)">
+                  <bdi class="text-ink-3 ms-2.5">{{b.text?.slice(0,52)}}&hellip;</bdi>
+                </button>
+                <button class="text-danger p-1.5 rounded-lg hover:bg-surface-2 transition-colors" @click="removeBookmark(i)" :title="tr.removeBookmark" :aria-label="tr.removeBookmark+' '+b.ref">
                   <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
               </div>
@@ -102,9 +107,10 @@
                 :value="b.note||''"
                 @input="b.note=$event.target.value;saveBookmarks()"
                 :placeholder="tr.reflection"
+                :aria-label="tr.reflection+' '+b.ref"
                 rows="2"
                 :dir="isArabic(b.note)?'rtl':'ltr'"
-                class="w-full box-border bg-surface-2 border border-line rounded-lg px-3 py-2 font-ui text-xs leading-relaxed text-ink resize-y focus:border-gold/40"
+                class="w-full box-border bg-surface-2 border border-line-2 rounded-lg px-3 py-2 font-ui text-xs leading-relaxed text-ink resize-y focus:border-gold/40"
               ></textarea>
             </div>
           </div>
@@ -115,7 +121,8 @@
           <div class="flex gap-1 p-1.5 bg-surface-2 border border-line rounded-full overflow-x-auto">
             <button
               class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors"
-              :class="mode===i.id?'bg-surface text-gold shadow-sm font-semibold':'text-ink-3 font-medium hover:text-ink-2'"
+              :class="seg(mode===i.id)"
+              :aria-pressed="mode===i.id"
               v-for="i in intents"
               :key="i.id"
               @click="switchMode(i)"
@@ -128,6 +135,7 @@
             :class="exploring?'bg-gold/10 text-gold border-gold/40':'text-ink-3 border-line bg-surface-2 hover:text-gold hover:border-gold/40'"
             @click="toggleExplore"
             :title="tr.explore"
+            :aria-pressed="exploring"
           >
             <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none stroke-2">
               <circle cx="12" cy="12" r="3.2" />
@@ -141,15 +149,17 @@
           <div class="flex items-center gap-1.5 bg-surface border border-line rounded-2xl px-3 focus-within:border-gold/50 focus-within:ring-4 focus-within:ring-gold/10 transition-colors">
             <div class="flex gap-0.5 bg-surface-2 border border-line rounded-full p-0.5 me-1.5 shrink-0" v-if="mode==='search'">
               <button
-                class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors"
-                :class="source==='quran'?'bg-surface text-gold shadow-sm':'text-ink-3'"
+                class="px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors"
+                :class="seg(source==='quran')"
+                :aria-pressed="source==='quran'"
                 @click="source='quran';searched&&search()"
               >
                 {{tr.sourceQuran}}
               </button>
               <button
-                class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors"
-                :class="source==='hadith'?'bg-surface text-gold shadow-sm':'text-ink-3'"
+                class="px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors"
+                :class="seg(source==='hadith')"
+                :aria-pressed="source==='hadith'"
                 @click="source='hadith';searched&&search()"
               >
                 {{tr.sourceHadith}}
@@ -158,11 +168,14 @@
             <input
               ref="searchInput"
               v-model="query"
+              maxlength="500"
               :placeholder="ar?currentMode.placeholderAr:currentMode.placeholder"
+              :aria-label="ar?currentMode.placeholderAr:currentMode.placeholder"
               :dir="isArabic(query)?'rtl':'ltr'"
               @keydown.enter="search"
               @keydown.escape="query=''"
-              class="flex-1 min-w-0 py-3 text-base bg-transparent outline-none placeholder:text-ink-3 rtl:text-right rtl:font-ar rtl:text-lg"
+              class="flex-1 min-w-0 py-3 text-base text-start bg-transparent outline-none placeholder:text-ink-3"
+              :class="isArabic(query)&&'font-ar text-lg'"
             />
             <button
               class="w-10 h-10 rounded-xl grid place-items-center border border-line transition-colors"
@@ -170,13 +183,19 @@
               @click="toggleMic"
               :title="recording?tr.stopRec:tr.voice"
             >
-              <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-2 fill-none" :class="recording?'stroke-white':'stroke-ink-2'">
+              <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-2 fill-none" :class="recording?'stroke-bg':'stroke-ink-2'">
                 <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
                 <path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8" />
               </svg>
             </button>
-            <button class="w-10 h-10 rounded-xl grid place-items-center bg-gold shadow-md hover:scale-105 active:scale-95 transition-transform disabled:opacity-60" @click="search" :disabled="loading">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-white fill-none stroke-2">
+            <button
+              class="w-10 h-10 rounded-xl grid place-items-center bg-gold shadow-md hover:scale-105 active:scale-95 transition-transform disabled:opacity-60"
+              @click="search"
+              :disabled="loading"
+              :title="tr.search"
+              :aria-label="tr.search"
+            >
+              <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-bg fill-none stroke-2">
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.35-4.35" />
               </svg>
@@ -187,7 +206,8 @@
         <div class="flex gap-1 p-1.5 bg-surface-2 border border-line rounded-full w-fit max-w-full overflow-x-auto mb-4" v-if="exploring">
           <button
             class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors"
-            :class="mode===e.id?'bg-surface text-gold shadow-sm font-semibold':'text-ink-3 font-medium hover:text-ink-2'"
+            :class="seg(mode===e.id)"
+            :aria-pressed="mode===e.id"
             v-for="e in explores"
             :key="e.id"
             @click="switchMode(e)"
@@ -199,54 +219,18 @@
         <div v-if="mode==='qa'" class="-mt-1.5 mb-4 text-sm text-ink-3">
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" v-model="onlineSearch" class="w-4 h-4 accent-gold" />
-            {{ar?'بحث على الإنترنت، تفسير ابن كثير (Quran.com)':'Search online, Ibn Kathir tafsir (Quran.com)'}}
+            {{tr.onlineTafsir}}
           </label>
         </div>
         <div class="flex gap-2.5 mb-4 flex-wrap items-center" v-if="mode==='search' && searched && source==='quran'">
-          <select class="px-3 py-2 bg-surface border border-line rounded-xl text-sm text-ink focus:border-gold/40" v-model.number="surahFilter" @change="search()">
+          <select class="px-3 py-2 bg-surface border border-line-2 rounded-xl text-sm text-ink focus:border-gold/40" v-model.number="surahFilter" @change="search()" :aria-label="tr.filterSurah">
             <option :value="0">{{tr.allSurahs}}</option>
             <option v-for="n in 114" :value="n">{{n}}. {{surahName(n)||tr.surah+' '+n}}</option>
           </select>
-          <span class="text-xs text-ink-3" v-if="results.length">{{results.length}} {{tr.results}}</span>
+          <span class="text-xs text-ink-3" v-if="results.length">{{fmt(results.length)}} {{noun('results',results.length)}}</span>
         </div>
 
         <div v-if="!results.length && !loading && !searched && currentMode.hasSearch!==false">
-          <div v-if="mode==='search' && wirdStarts.length" class="mb-6">
-            <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold mx-0.5 mb-3">{{tr.dailyPortion}}</div>
-            <div class="rounded-2xl border border-line bg-surface p-5">
-              <div class="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                <select class="field-sizing-content bg-transparent text-xs text-ink-2 cursor-pointer" :value="wird.unit" @change="setWirdUnit($event.target.value)" :aria-label="tr.dailyPortion">
-                  <option v-for="u in WIRD_UNITS" :key="u.id" :value="u.id">{{u[lang]}}</option>
-                </select>
-                <span class="ms-auto flex gap-3 text-xs text-ink-3">
-                  <span v-if="wirdStreak">{{tr.streak}}: <bdi class="font-semibold text-ink-2">{{wirdStreak}}</bdi></span>
-                  <span v-if="wird.khatms">{{tr.khatms}}: <bdi class="font-semibold text-ink-2">{{wird.khatms}}</bdi></span>
-                </span>
-              </div>
-              <div class="flex items-baseline gap-x-3 flex-wrap mt-1">
-                <select
-                  class="field-sizing-content max-w-full bg-transparent font-display text-2xl font-bold text-gold cursor-pointer"
-                  :value="wirdAt"
-                  @change="setWirdPortion($event.target.value)"
-                  :aria-label="tr.dailyPortion"
-                >
-                  <option v-for="(p,k) in wirdStarts" :key="p" :value="k">{{portionName(k)}}</option>
-                </select>
-                <span class="text-xs text-ink-3">{{tr.day}} <bdi>{{wirdAt+1}}</bdi> {{tr.of}} <bdi>{{wirdStarts.length}}</bdi></span>
-              </div>
-              <div class="text-xs text-ink-3 mt-1">{{verseLabel(wirdRange[0])}} – {{verseLabel(wirdRange[1])}}</div>
-              <div class="h-2 rounded-full bg-surface-2 overflow-hidden mt-3"><div class="h-full rounded-full bg-gold transition-all" :style="{width:(wirdAt/wirdStarts.length*100)+'%'}"></div></div>
-              <div class="text-sm text-ink-2 mt-3" v-if="wirdDone">{{tr.wirdDoneToday}}</div>
-              <div class="text-sm text-ink-2 mt-3" v-else-if="wird.at">{{tr.continueFrom}} {{verseLabel(wird.at)}}</div>
-              <div class="flex gap-2 mt-4 flex-wrap">
-                <button class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold text-bg text-xs font-semibold hover:opacity-90 transition-opacity" @click="openWird(true)">
-                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M6 4l14 8-14 8z" /></svg> {{wird.at?tr.continue:tr.listen}}
-                </button>
-                <button class="px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold transition-colors" @click="openWird(false)">{{tr.read}}</button>
-                <button class="px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold transition-colors" @click="completeWird">{{tr.markDone}}</button>
-              </div>
-            </div>
-          </div>
           <div v-if="dailyVerse && mode==='search'" class="mb-6">
             <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold mx-0.5 mb-3">{{tr.dailyVerse}}</div>
             <verse-card :v="dailyVerse"></verse-card>
@@ -254,7 +238,7 @@
           <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold mx-0.5 mb-3">{{tr.tryLabel}}</div>
           <div class="flex gap-2 flex-wrap">
             <button
-              class="px-4 py-2 bg-surface text-ink-2 rounded-full text-sm shadow-sm hover:text-gold hover:shadow transition"
+              class="px-4 py-2 bg-surface text-ink-2 border border-line rounded-full text-sm shadow-sm hover:text-gold hover:shadow transition"
               v-for="s in chips"
               :key="s.q"
               @click="query=s.q;mode=s.mode||'search';source=s.source||'quran';search()"
@@ -268,17 +252,22 @@
           <div class="h-24 rounded-2xl bg-surface-2 animate-pulse" v-for="n in 3" :key="n"></div>
         </div>
 
-        <div class="flex items-center gap-2.5 p-3.5 rounded-xl border text-sm" :class="isIndexingError?'border-gold/30 bg-gold/10 text-ink-2':'border-danger/30 bg-danger/10 text-danger'" v-if="error">
+        <div
+          role="alert"
+          class="flex items-center gap-2.5 p-3.5 rounded-xl border text-sm"
+          :class="isIndexingError?'border-gold/30 bg-gold/10 text-ink-2':'border-danger/30 bg-danger/10 text-danger'"
+          v-if="error"
+        >
           <span class="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" v-if="isIndexingError"></span>
-          <span>{{error}}</span>
+          <span>{{tr[error]||tr.requestFailed}}<template v-if="errorDetail"> ({{errorDetail}})</template></span>
         </div>
 
         <div class="flex flex-col gap-4" v-if="!loading && !error">
           <template v-if="(mode==='qa'||mode==='reflect') && qaAnswer">
             <div class="rounded-2xl border border-gold/30 bg-gold/10 p-5" v-if="qaAnswer.answer">
               <div class="text-2xs tracking-widest uppercase text-gold font-semibold mb-2.5">
-                {{tr.answer}}, {{tr.groundedIn}} {{qaAnswer.citations?.length||0}} {{tr.sources}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
-                  >{{ar?'تفسير':'+'}} {{qaAnswer.online.label}} ({{qaAnswer.online.via}})</span
+                {{tr.answer}}{{tr.sep}}{{tr.groundedIn}} {{fmt(qaAnswer.citations?.length||0)}} {{noun('sources',qaAnswer.citations?.length||0)}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
+                  >+ {{tr.tafsirIbnKathir}} ({{qaAnswer.online.via}})</span
                 >
               </div>
               <div class="text-ink leading-relaxed" v-html="mdLite(qaAnswer.answer)"></div>
@@ -287,117 +276,149 @@
               <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold">{{tr.sourcesH}}</div>
               <play-all :verses="qaAnswer.citations"></play-all>
             </div>
-            <verse-card v-for="(r,i) in qaAnswer.citations" :key="i" :v="r" :idx="i"></verse-card>
+            <verse-card v-for="(r,i) in qaAnswer.citations" :key="i" :v="r"></verse-card>
           </template>
 
           <template v-else-if="mode==='count' && countResult">
             <div class="text-center py-6">
               <div class="font-display text-6xl font-bold text-gold">{{fmt(countResult.count)}}</div>
-              <div class="text-sm text-ink-3 mt-1">&ldquo;{{countResult.word}}&rdquo; {{tr.appearsIn}} {{fmt(countResult.total_verses_with_word)}} {{tr.inVerses}}</div>
+              <div class="text-sm text-ink-2">{{noun('times',countResult.count)}}</div>
+              <div class="text-sm text-ink-3 mt-1">
+                &ldquo;<bdi>{{countResult.word}}</bdi>&rdquo; {{tr.appearsIn}} {{fmt(countResult.total_verses_with_word)}} {{noun('verses',countResult.total_verses_with_word)}}
+              </div>
             </div>
             <play-all :verses="countResult.examples"></play-all>
-            <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="e" :idx="i"></verse-card>
+            <verse-card v-for="(e,i) in countResult.examples" :key="i" :v="e"></verse-card>
           </template>
 
           <template v-else-if="mode==='themes' && themes">
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div class="rounded-2xl border border-line bg-surface p-4" v-for="(t,id) in themes" :key="id">
                 <div class="text-sm font-semibold text-gold">{{tr.theme}} {{Number(id)+1}}</div>
-                <div class="text-xs text-ink-3 mt-0.5">{{t.size}} {{tr.verses}}</div>
-                <div class="flex flex-wrap gap-1.5 mt-2.5"><span class="text-xs px-2 py-0.5 rounded-full bg-surface-2 text-ink-2" v-for="k in t.keywords" :key="k">{{k}}</span></div>
+                <div class="text-xs text-ink-3 mt-0.5">{{fmt(t.size)}} {{noun('verses',t.size)}}</div>
+                <div class="flex flex-wrap gap-1.5 mt-2.5">
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-surface-2 text-ink-2" dir="auto" lang="en" v-for="k in t.keywords" :key="k">{{k}}</span>
+                </div>
               </div>
             </div>
           </template>
 
           <template v-else-if="mode==='analytics'">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" v-if="analyticsData">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" v-if="analyticsData?.surah">
               <div class="rounded-2xl border border-line bg-surface p-4 text-center">
-                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.surah?.total_surahs||114)}}</div>
+                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.surah.total_surahs)}}</div>
                 <div class="text-xs text-ink-3 mt-1">{{tr.surahs}}</div>
               </div>
               <div class="rounded-2xl border border-line bg-surface p-4 text-center">
-                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.surah?.total_verses||0)}}</div>
+                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.surah.total_verses)}}</div>
                 <div class="text-xs text-ink-3 mt-1">{{tr.versesC}}</div>
               </div>
               <div class="rounded-2xl border border-line bg-surface p-4 text-center">
-                <div class="font-display text-3xl font-bold text-gold">{{analyticsData.surah?.average_verses_per_surah||0}}</div>
+                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.surah.average_verses_per_surah)}}</div>
                 <div class="text-xs text-ink-3 mt-1">{{tr.avgSurah}}</div>
               </div>
-              <div class="rounded-2xl border border-line bg-surface p-4 text-center">
-                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.frequency?.total_unique_words||0)}}</div>
+              <div class="rounded-2xl border border-line bg-surface p-4 text-center" v-if="analyticsData.frequency">
+                <div class="font-display text-3xl font-bold text-gold">{{fmt(analyticsData.frequency.total_unique_words)}}</div>
                 <div class="text-xs text-ink-3 mt-1">{{tr.uniqueWords}}</div>
               </div>
             </div>
             <h3 class="font-display text-xl font-semibold text-ink mt-2" v-if="distribution">{{tr.themeDist}}</h3>
             <div v-if="distribution" class="flex flex-col gap-2.5">
               <div class="flex items-center gap-3" v-for="(val,theme) in distribution" :key="theme">
-                <div class="w-28 text-xs text-ink-2 shrink-0 capitalize">{{theme}}</div>
+                <div class="w-28 text-xs text-ink-2 shrink-0">{{tr.themeNames[theme]||theme}}</div>
                 <div class="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden"><div class="h-full rounded-full bg-gold" :style="{width:distPct(val)+'%'}"></div></div>
                 <span class="text-xs text-ink-3 w-10 text-end">{{fmt(val)}}</span>
               </div>
             </div>
             <div v-if="wordcloudImg">
               <h3 class="font-display text-xl font-semibold text-ink mt-2 mb-3">{{tr.wordCloud}}</h3>
-              <img :src="wordcloudImg" class="w-full rounded-2xl border border-line" alt="Word cloud" />
+              <img :src="wordcloudImg" class="w-full rounded-2xl border border-line" :alt="tr.wordCloud" />
             </div>
           </template>
 
           <template v-else-if="mode==='browse'">
             <div v-if="!browseSurah && !browseJuz && !browseWird">
+              <div v-if="wirdStarts.length" class="mb-6">
+                <div class="text-2xs tracking-widest uppercase text-ink-3 font-semibold mx-0.5 mb-3">{{tr.dailyPortion}}</div>
+                <div class="rounded-2xl border border-line bg-surface p-5">
+                  <div class="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                    <select class="field-sizing-content bg-transparent text-xs text-ink-2 cursor-pointer" :value="wird.unit" @change="setWirdUnit($event.target.value)" :aria-label="tr.dailyAmount">
+                      <option v-for="u in WIRD_UNITS" :key="u.id" :value="u.id">{{u[lang]}}</option>
+                    </select>
+                    <span class="ms-auto flex gap-3 text-xs text-ink-3">
+                      <span v-if="wirdStreak">{{tr.streak}}: <bdi class="font-semibold text-ink-2">{{wirdStreak}}</bdi></span>
+                      <span v-if="wird.khatms">{{tr.khatms}}: <bdi class="font-semibold text-ink-2">{{wird.khatms}}</bdi></span>
+                    </span>
+                  </div>
+                  <div class="flex items-baseline gap-x-3 flex-wrap mt-1">
+                    <select
+                      class="field-sizing-content max-w-full bg-transparent font-display text-2xl font-bold text-gold cursor-pointer"
+                      :value="wirdAt"
+                      @change="setWirdPortion($event.target.value)"
+                      :aria-label="tr.currentPortion"
+                    >
+                      <option v-for="(p,k) in wirdStarts" :key="p" :value="k">{{portionName(k)}}</option>
+                    </select>
+                    <bdi class="text-xs text-ink-3">{{wirdAt+1}} / {{wirdStarts.length}}</bdi>
+                  </div>
+                  <div class="text-xs text-ink-3 mt-1">{{verseLabel(wirdRange[0])}} – {{verseLabel(wirdRange[1])}}</div>
+                  <div class="h-2 rounded-full bg-surface-2 overflow-hidden mt-3">
+                    <div class="h-full rounded-full bg-gold transition-all" :style="{width:(wirdAt/wirdStarts.length*100)+'%'}"></div>
+                  </div>
+                  <div class="text-sm text-ink-2 mt-3" v-if="wirdDone">{{tr.wirdDoneToday}}</div>
+                  <div class="text-sm text-ink-2 mt-3" v-else-if="wirdResume">{{tr.continueFrom}} {{verseLabel(wirdResume)}}</div>
+                  <div class="flex gap-2 mt-4 flex-wrap">
+                    <button class="px-4 py-2 rounded-lg bg-gold text-bg text-xs font-semibold hover:opacity-90 transition-opacity" @click="openWird">{{wirdResume?tr.continue:tr.read}}</button>
+                    <button :class="secondaryBtn" @click="completeWird">{{tr.markDone}}</button>
+                  </div>
+                </div>
+              </div>
               <div class="flex gap-1 p-1.5 bg-surface-2 border border-line rounded-full w-fit mb-3.5">
-                <button
-                  class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors"
-                  :class="browseTab==='surah'?'bg-surface text-gold shadow-sm font-semibold':'text-ink-3 font-medium'"
-                  @click="browseTab='surah'"
-                >
+                <button class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors" :class="seg(browseTab==='surah')" :aria-pressed="browseTab==='surah'" @click="browseTab='surah'">
                   {{tr.surahs}}
                 </button>
-                <button
-                  class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors"
-                  :class="browseTab==='juz'?'bg-surface text-gold shadow-sm font-semibold':'text-ink-3 font-medium'"
-                  @click="browseTab='juz'"
-                >
+                <button class="px-4 py-2 rounded-full text-xs whitespace-nowrap transition-colors" :class="seg(browseTab==='juz')" :aria-pressed="browseTab==='juz'" @click="browseTab='juz'">
                   {{tr.juz}}
                 </button>
               </div>
               <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5" v-if="browseTab==='surah'">
-                <div
-                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 cursor-pointer hover:border-gold/40 transition-colors"
+                <button
+                  type="button"
+                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-start hover:border-gold/40 transition-colors"
                   v-for="n in 114"
                   :key="n"
                   @click="loadSurah(n)"
                 >
-                  <div class="font-display text-lg font-bold text-gold">{{n}}</div>
-                  <div class="text-xs text-ink-2 truncate">{{surahName(n)||tr.surah}}</div>
-                </div>
+                  <span class="font-display text-lg font-bold text-gold">{{n}}</span>
+                  <span class="text-xs text-ink-2 truncate">{{surahName(n)||tr.surah}}</span>
+                </button>
               </div>
               <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5" v-else>
-                <div
-                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 cursor-pointer hover:border-gold/40 transition-colors"
+                <button
+                  type="button"
+                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-start hover:border-gold/40 transition-colors"
                   v-for="n in 30"
                   :key="'j'+n"
                   @click="loadJuz(n)"
                 >
-                  <div class="font-display text-lg font-bold text-gold">{{n}}</div>
-                  <div class="text-xs text-ink-2">{{tr.juz}}</div>
-                </div>
+                  <span class="font-display text-lg font-bold text-gold">{{n}}</span>
+                  <span class="text-xs text-ink-2">{{tr.juz}}</span>
+                </button>
               </div>
             </div>
             <div v-else>
               <div class="flex items-center gap-2 flex-wrap mb-4">
                 <button class="flex items-center gap-1.5 text-xs text-ink-2 px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" @click="browseSurah=null;browseJuz=null;browseWird=null">
-                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg> {{tr.back}}
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2 rtl:-scale-x-100"><path d="M19 12H5M12 19l-7-7 7-7" /></svg> {{tr.back}}
                 </button>
                 <play-all :verses="browseVerses"></play-all>
-                <button class="text-xs px-3 py-2 rounded-lg text-ink-2 hover:bg-surface-2 hover:text-gold transition-colors" v-if="browseWird&&browseWird===wird.pos" @click="completeWird">
-                  {{tr.markDone}}
-                </button>
+                <button :class="secondaryBtn" v-if="inWird" @click="completeWird">{{tr.markDone}}</button>
                 <span class="text-xs text-ink-3"
-                  >{{browseWird?portionName(portionOf(browseWird)):browseJuz?tr.juz+' '+browseJuz:tr.surah+' '+browseSurah}}, {{browseSurahData?.verses?.length||browseSurahData?.total_verses||0}}
-                  {{tr.verses}}</span
+                  >{{browseWird?portionName(portionOf(browseWird)):browseJuz?tr.juz+' '+browseJuz:surahName(browseSurah)||tr.surah+' '+browseSurah}}{{tr.sep}}{{fmt(browseVerses.length)}}
+                  {{noun('verses',browseVerses.length)}}</span
                 >
               </div>
-              <div class="flex flex-col gap-4">
+              <div class="flex flex-col gap-4" data-browse>
                 <verse-card
                   v-for="bv in browseSurahData?.verses||[]"
                   :key="(bv.surah||browseSurah)+':'+bv.ayah"
@@ -409,10 +430,10 @@
 
           <template v-else>
             <play-all :verses="results"></play-all>
-            <verse-card v-for="(r,i) in results" :key="i" :v="r" :idx="i"></verse-card>
+            <verse-card v-for="(r,i) in results" :key="i" :v="r"></verse-card>
           </template>
 
-          <div class="text-center py-12 text-ink-3" v-if="!results.length && !qaAnswer && !countResult && !themes && searched && mode!=='analytics' && mode!=='browse'">
+          <div class="text-center py-12 text-ink-3" v-if="empty">
             <svg viewBox="0 0 24 24" class="w-9 h-9 mx-auto stroke-current fill-none stroke-1 opacity-50">
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.35-4.35" />
@@ -422,8 +443,11 @@
           </div>
         </div>
 
-        <div class="text-center text-xs text-ink-3 mt-16">نُور - &ldquo;light&rdquo;, meaning over keywords</div>
-      </div>
+        <div class="text-center text-xs text-ink-3 mt-16">
+          <p>{{tr.footer}}</p>
+          <p class="mt-1">{{tr.countSource}} <a href="https://tanzil.net" class="underline underline-offset-2 hover:text-gold">{{tr.tanzil}}</a></p>
+        </div>
+      </main>
 
       <div class="fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur" v-if="nowPlaying">
         <div class="max-w-3xl mx-auto px-5 py-3 flex items-center gap-2">
@@ -447,7 +471,7 @@
             </button>
             <div class="flex items-center gap-1.5 text-xs text-ink-3">
               <select
-                class="field-sizing-content max-w-full bg-transparent text-xs text-ink-3 hover:text-ink cursor-pointer focus:outline-none"
+                class="field-sizing-content max-w-full bg-transparent text-xs text-ink-3 hover:text-ink cursor-pointer focus-visible:ring-2 focus-visible:ring-gold/40 rounded"
                 :value="reciter.audio"
                 @change="setReciter($event.target.value)"
                 :aria-label="tr.reciter"
@@ -457,7 +481,7 @@
               </select>
               <span aria-hidden="true">&middot;</span>
               <select
-                class="field-sizing-content bg-transparent hover:text-ink cursor-pointer focus:outline-none"
+                class="field-sizing-content bg-transparent hover:text-ink cursor-pointer focus-visible:ring-2 focus-visible:ring-gold/40 rounded"
                 :value="repeat"
                 @change="setRepeat($event.target.value)"
                 :aria-label="tr.repeat"
@@ -474,10 +498,12 @@
       </div>
 
       <div
+        role="status"
+        aria-live="polite"
         class="fixed left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-ink text-bg text-sm font-medium shadow-lg transition-all duration-300 z-50"
         :class="[toast?'opacity-100 translate-y-0':'opacity-0 translate-y-4 pointer-events-none',nowPlaying?'bottom-24':'bottom-6']"
       >
-        {{toast}}
+        {{tr[toast]}}
       </div>
     </div>
     <script>
@@ -491,11 +517,11 @@
           const ctx = inject("ctx");
           const list = computed(() => props.verses.filter((v) => v.surah).map(({ surah, ayah }) => ({ surah, ayah })));
           const playing = computed(() => ctx.isQueue(list.value));
-          return { tr: ctx.tr, list, playing, toggle: () => (playing.value ? ctx.stopAudio() : ctx.playVerses(list.value)) };
+          return { tr: ctx.tr, list, playing, toggle: () => (playing.value ? ctx.stopAudio() : ctx.playVerses(list.value, ctx.resumeIn(list.value))) };
         },
         template: `
   <div class="flex" v-if="list.length>1">
-    <button class="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" :class="playing?'text-gold':'text-ink-2'" @click="toggle">
+    <button class="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors" :class="playing?'text-gold':'text-ink-2'" @click="toggle" :aria-pressed="playing">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playing" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg>
       {{playing?tr.stop:tr.playAll}}
     </button>
@@ -503,7 +529,7 @@
       };
 
       const VerseCard = {
-        props: { v: Object, idx: { type: Number, default: 0 } },
+        props: { v: Object },
         setup(props) {
           const ctx = inject("ctx");
           const studyOpen = ref(false);
@@ -512,14 +538,14 @@
             studyOpen.value = !studyOpen.value;
             if (!studyOpen.value) return;
             const key = surah + ":" + ayah;
-            if (!ctx.verseWords.value[key]) ctx.showWords(surah, ayah);
+            if (ctx.verseWords.value[key] === undefined) ctx.showWords(surah, ayah);
             if (ctx.verseTafsir.value[key] === undefined) ctx.toggleTafsir(surah, ayah);
             if (ctx.verseTrans.value[key] === undefined) ctx.toggleTrans(surah, ayah);
-            if (!ctx.verseRelated.value[key]) ctx.toggleRelated(surah, ayah);
+            if (ctx.verseRelated.value[key] === undefined) ctx.toggleRelated(surah, ayah);
           }
           function toggleShare() {
             shareOpen.value = !shareOpen.value;
-            if (shareOpen.value) ctx.picture(props.v).catch(() => {});
+            if (shareOpen.value) ctx.picture(props.v).promise.catch(() => {});
           }
           const words = computed(() => {
             let n = 0;
@@ -535,20 +561,16 @@
         <div class="flex justify-between items-center gap-2 mb-3">
           <span class="text-sm font-semibold text-gold" v-if="v.surah"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{v.surah}}:{{v.ayah}}</span>
           <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
-          <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score">{{pct(v.score)}}</span>
+          <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score" :title="tr.relevance" :aria-label="tr.relevance+' '+pct(v.score)">{{pct(v.score)}}</span>
         </div>
-        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':v.surah&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="v.surah&&w.n&&playWord(v.surah,v.ayah,w.n)">{{w.t}}</span>{{' '}}</template></div>
-        <div class="text-base leading-relaxed text-ink" dir="ltr" v-else-if="v.text">{{v.text}}</div>
-        <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" v-if="v.translation">{{v.translation}}</div>
-        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah">
-          <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" @click="playAudio(v.surah,v.ayah)" :title="tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
-          <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
-          <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-          <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
-        </div>
-        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line" v-else-if="v.collection">
-          <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="isBookmarked(v)?tr.saved:tr.save"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-          <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+        <div class="font-ar text-3xl leading-loose text-right text-ink" dir="rtl" lang="ar" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':v.surah&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="v.surah&&w.n&&playWord(v.surah,v.ayah,w.n)">{{w.t}}</span>{{' '}}</template></div>
+        <div class="text-base leading-relaxed text-ink" dir="ltr" lang="en" v-else-if="v.text">{{v.text}}</div>
+        <div class="text-sm leading-relaxed text-ink-2 mt-2" dir="ltr" lang="en" v-if="v.translation">{{v.translation}}</div>
+        <div class="flex gap-1 mt-4 pt-3.5 border-t border-line flex-wrap" v-if="v.surah||v.collection">
+          <button class="p-2 rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" v-if="v.surah" @click="playAudio(v.surah,v.ayah)" :title="playingVerse===v.surah+':'+v.ayah?tr.pause:tr.listen" :aria-label="playingVerse===v.surah+':'+v.ayah?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path v-if="playingVerse===v.surah+':'+v.ayah" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path v-else d="M6 4l14 8-14 8z"/></svg></button>
+          <button class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors" v-if="v.surah" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="studyOpen" @click="openStudy(v.surah,v.ayah)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> {{tr.study}}</button>
+          <button class="p-2 rounded-lg transition-colors" :class="isBookmarked(v)?'text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" @click="toggleBookmark(v)" :title="tr.save" :aria-label="tr.save" :aria-pressed="isBookmarked(v)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+          <button class="p-2 rounded-lg transition-colors" :class="shareOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share" :aria-label="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
         </div>
         <div class="flex flex-col gap-3 mt-3.5 pt-3.5 border-t border-line" v-if="shareOpen">
           <img :src="previewUrl(v)" :alt="refLabel(v)" width="1200" height="630" class="w-full h-auto rounded-xl border border-line bg-surface-2" />
@@ -561,31 +583,31 @@
         </div>
         <div class="mt-3.5 pt-3.5 border-t border-line" v-if="studyOpen && v.surah">
           <div class="flex flex-wrap gap-1.5 mb-3">
-            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseWords[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="showWords(v.surah,v.ayah)">{{tr.words}}</button>
-            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTafsir[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTafsir(v.surah,v.ayah)">{{tr.tafsir}}</button>
-            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseTrans[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTrans(v.surah,v.ayah)">{{tr.translations}}</button>
-            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :class="verseRelated[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleRelated(v.surah,v.ayah)">{{tr.relatedH}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :aria-pressed="!!(verseWords[v.surah+':'+v.ayah]?.length)" :class="verseWords[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="showWords(v.surah,v.ayah)">{{tr.words}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :aria-pressed="!!(verseTafsir[v.surah+':'+v.ayah]!==undefined)" :class="verseTafsir[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTafsir(v.surah,v.ayah)">{{tr.tafsir}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :aria-pressed="!!(verseTrans[v.surah+':'+v.ayah]!==undefined)" :class="verseTrans[v.surah+':'+v.ayah]!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleTrans(v.surah,v.ayah)">{{tr.translations}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" :aria-pressed="!!(verseRelated[v.surah+':'+v.ayah]?.length)" :class="verseRelated[v.surah+':'+v.ayah]?.length?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="toggleRelated(v.surah,v.ayah)">{{tr.relatedH}}</button>
           </div>
           <div class="flex flex-wrap gap-1.5 mb-3" dir="rtl" v-if="verseWords[v.surah+':'+v.ayah]?.length">
-            <span class="flex flex-col items-center border rounded-lg px-2.5 py-1.5 min-w-11 cursor-pointer transition-colors" :class="wi+1===reciting?'bg-gold/20 border-gold':'bg-surface border-gold/30 hover:border-gold'" @click="playWord(v.surah,v.ayah,wi+1)" v-for="(w,wi) in verseWords[v.surah+':'+v.ayah]" :key="wi"><span class="font-ar text-xl leading-normal text-ink">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr">{{w.en}}</span></span>
+            <button type="button" class="flex flex-col items-center border rounded-lg px-2.5 py-1.5 min-w-11 transition-colors" :class="wi+1===reciting?'bg-gold/20 border-gold':'bg-surface border-gold/30 hover:border-gold'" @click="playWord(v.surah,v.ayah,wi+1)" v-for="(w,wi) in verseWords[v.surah+':'+v.ayah]" :key="wi"><span class="font-ar text-xl leading-normal text-ink" lang="ar">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr" lang="en">{{w.en}}</span></button>
           </div>
           <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTafsir[v.surah+':'+v.ayah]!==undefined">
-            <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.tafsir}}, Ibn Kathir</div>
-            <div v-if="verseTafsir[v.surah+':'+v.ayah]" dir="ltr" class="text-sm leading-relaxed text-ink-2">{{verseTafsir[v.surah+':'+v.ayah]}}</div>
+            <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.tafsirIbnKathir}}</div>
+            <div v-if="verseTafsir[v.surah+':'+v.ayah]" dir="ltr" lang="en" class="text-sm leading-relaxed text-ink-2">{{verseTafsir[v.surah+':'+v.ayah]}}</div>
             <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
           </div>
           <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseTrans[v.surah+':'+v.ayah]!==undefined">
             <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.translations}}</div>
             <div v-if="verseTrans[v.surah+':'+v.ayah]" class="flex flex-col gap-2">
-              <div class="text-sm leading-relaxed text-ink-2" dir="ltr" v-for="(t,ti) in verseTrans[v.surah+':'+v.ayah]" :key="ti"><span class="text-2xs text-gold font-semibold me-2">{{t.name}}</span>{{t.text}}</div>
+              <div class="text-sm leading-relaxed text-ink-2" dir="ltr" lang="en" v-for="(t,ti) in verseTrans[v.surah+':'+v.ayah]" :key="ti"><span class="text-2xs text-gold font-semibold me-2">{{t.name}}</span>{{t.text}}</div>
             </div>
             <div v-else class="flex justify-center py-2"><span class="w-4 h-4 rounded-full border-2 border-gold border-t-transparent animate-spin"></span></div>
           </div>
           <div class="mt-3 p-3.5 bg-gold/10 border border-gold/30 rounded-xl" v-if="verseRelated[v.surah+':'+v.ayah]?.length">
             <div class="font-ui text-2xs text-gold uppercase tracking-widest mb-2">{{tr.relatedH}}</div>
-            <div class="text-sm text-ink-2 py-1.5 cursor-pointer hover:text-gold transition-colors" dir="ltr" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="openRef('quran',rv.surah+':'+rv.ayah)">
+            <button type="button" class="block w-full text-start text-sm text-ink-2 py-1.5 hover:text-gold transition-colors" dir="ltr" lang="en" v-for="(rv,ri) in verseRelated[v.surah+':'+v.ayah]" :key="ri" @click="openRef('quran',rv.surah+':'+rv.ayah)">
               <strong class="text-gold">{{rv.surah}}:{{rv.ayah}}</strong> <span>{{(rv.translation||'').slice(0,72)}}&hellip;</span>
-            </div>
+            </button>
           </div>
         </div>
       </div>`,
@@ -598,6 +620,7 @@
           const mode = ref("search");
           const loading = ref(false);
           const error = ref("");
+          const errorDetail = ref("");
           const results = ref([]);
           const qaAnswer = ref(null);
           const countResult = ref(null);
@@ -610,15 +633,39 @@
           const surahFilter = ref(0);
           const chapters = ref({});
           const divisions = ref({});
+          let meta = null;
+          function loadMeta() {
+            meta ??= get(`${API}/chapters`).then(
+              (d) => {
+                chapters.value = Object.fromEntries(d.chapters.map((c) => [c.id, c]));
+                divisions.value = d.divisions;
+              },
+              (e) => {
+                meta = null;
+                throw e;
+              },
+            );
+            return meta;
+          }
           const dailyVerse = ref(null);
           function surahName(n) {
             const c = chapters.value[n];
             return c ? (ar.value ? c.ar : c.en) : "";
           }
           const onlineSearch = ref(false);
-          const verseWords = ref({});
+          const verseWords = ref({}),
+            verseRelated = ref({}),
+            verseTafsir = ref({}),
+            verseTrans = ref({});
           const showBookmarks = ref(false);
-          const bookmarks = ref(JSON.parse(localStorage.getItem("noor-bookmarks") || "[]"));
+          function stored(key, fallback) {
+            try {
+              return JSON.parse(localStorage.getItem(key)) ?? fallback;
+            } catch {
+              return fallback;
+            }
+          }
+          const bookmarks = ref(stored("noor-bookmarks", []));
           const analyticsData = ref(null);
           const distribution = ref(null);
           const wordcloudImg = ref(null);
@@ -632,27 +679,39 @@
           const ar = computed(() => lang.value === "ar");
           const STR = {
             en: {
-              tagline: "Semantic search, Qur'an & Hadith",
-              verses: "verses",
-              hadith: "hadith",
+              tagline: "Semantic search, Qur’an & Hadith",
+              verses: { one: "verse", other: "verses" },
+              hadith: { one: "hadith", other: "hadith" },
+              times: { one: "time", other: "times" },
+              search: "Search",
+              removeBookmark: "Remove bookmark",
+              filterSurah: "Filter by surah",
+              relevance: "Relevance",
+              sep: ", ",
+              onlineTafsir: "Also search Tafsir Ibn Kathir online (Quran.com)",
+              tafsirIbnKathir: "Tafsir Ibn Kathir",
+              footer: "نُور, “light”: meaning over keywords",
+              countSource: "Word counts use the Qur’an text of",
+              tanzil: "Tanzil",
+              currentPortion: "Current portion",
+              themeNames: {},
               bookmarks: "Bookmarks",
-              noBookmarks: "No bookmarks yet - save a verse or hadith to keep it here.",
+              noBookmarks: "No bookmarks yet. Save a verse or hadith to keep it here.",
               reflection: "Your reflection…",
               allSurahs: "All Surahs",
               surah: "Surah",
-              results: "results",
+              results: { one: "result", other: "results" },
               tryLabel: "Try",
               dailyVerse: "Verse of the day",
               dailyPortion: "Daily portion",
-              day: "Day",
-              of: "of",
+              dailyAmount: "How much each day",
               hizb: "Hizb",
               quarter: "Quarter",
               manzil: "Manzil",
               page: "Page",
               pages: "Pages",
               streak: "Days in a row",
-              khatms: "Qur’an completed",
+              khatms: "Full readings",
               continueFrom: "Continue from",
               continue: "Continue",
               read: "Read",
@@ -662,10 +721,9 @@
               khatmDone: "You completed the whole Qur’an",
               answer: "Answer",
               groundedIn: "grounded in",
-              sources: "sources",
+              sources: { one: "source", other: "sources" },
               sourcesH: "Sources",
               appearsIn: "appears in",
-              inVerses: "verses",
               theme: "Theme",
               surahs: "Surahs",
               versesC: "Verses",
@@ -685,7 +743,6 @@
               translations: "Translations",
               relatedH: "Related verses",
               save: "Save",
-              saved: "Saved",
               share: "Share",
               copyLink: "Copy link",
               copyText: "Copy text",
@@ -736,21 +793,42 @@
             },
             ar: {
               tagline: "بحث دلالي، القرآن والحديث",
-              verses: "آية",
-              hadith: "حديث",
+              verses: { one: "آية", two: "آيتان", few: "آيات", many: "آية", other: "آية" },
+              hadith: { one: "حديث", two: "حديثان", few: "أحاديث", many: "حديثًا", other: "حديث" },
+              times: { one: "مرة", two: "مرتان", few: "مرات", many: "مرة", other: "مرة" },
+              search: "بحث",
+              removeBookmark: "إزالة من المحفوظات",
+              filterSurah: "تصفية حسب السورة",
+              relevance: "درجة الصلة",
+              sep: "، ",
+              onlineTafsir: "ابحث أيضًا في تفسير ابن كثير على الإنترنت (Quran.com)",
+              tafsirIbnKathir: "تفسير ابن كثير",
+              footer: "نُور: المعنى قبل الألفاظ",
+              countSource: "عدّ الكلمات وفق نص القرآن من مشروع",
+              tanzil: "تنزيل",
+              currentPortion: "الورد الحالي",
+              themeNames: {
+                "Faith & Belief": "الإيمان والعقيدة",
+                "Prayer & Worship": "الصلاة والعبادة",
+                "Charity & Kindness": "الصدقة والإحسان",
+                "Justice & Truth": "العدل والحق",
+                "Mercy & Forgiveness": "الرحمة والمغفرة",
+                "Guidance & Wisdom": "الهداية والحكمة",
+                "Paradise & Hell": "الجنة والنار",
+                "Prophets & Messengers": "الأنبياء والرسل",
+              },
               bookmarks: "المحفوظات",
               noBookmarks: "لا محفوظات بعد، احفظ آية أو حديثًا ليظهر هنا.",
               reflection: "تأمّلك…",
               allSurahs: "كل السور",
               surah: "سورة",
-              results: "نتيجة",
+              results: { one: "نتيجة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
               tryLabel: "جرّب",
               dailyVerse: "آية اليوم",
               dailyPortion: "الورد اليومي",
-              day: "اليوم",
-              of: "من",
+              dailyAmount: "المقدار اليومي",
               hizb: "حزب",
-              quarter: "ربع",
+              quarter: "ربع الحزب",
               manzil: "منزل",
               page: "صفحة",
               pages: "صفحات",
@@ -759,16 +837,15 @@
               continueFrom: "تابع من",
               continue: "تابع",
               read: "اقرأ",
-              markDone: "تم",
+              markDone: "تمّت القراءة",
               wirdDoneToday: "أتممت ورد اليوم، ويمكنك أن تقرأ ما بعده.",
               wirdDone: "أتممت ورد اليوم",
               khatmDone: "أتممت ختم القرآن كاملًا",
               answer: "الإجابة",
               groundedIn: "مستندة إلى",
-              sources: "مصدر",
+              sources: { one: "مصدر", two: "مصدران", few: "مصادر", many: "مصدرًا", other: "مصدر" },
               sourcesH: "المصادر",
               appearsIn: "وردت في",
-              inVerses: "آية",
               theme: "موضوع",
               surahs: "السور",
               versesC: "الآيات",
@@ -782,13 +859,12 @@
               darkMode: "الوضع الداكن",
               voice: "بحث صوتي",
               stopRec: "إيقاف التسجيل",
-              listen: "استماع",
+              listen: "استمع",
               words: "كلمة بكلمة",
               tafsir: "تفسير",
               translations: "ترجمات",
               relatedH: "آيات ذات صلة",
               save: "حفظ",
-              saved: "محفوظ",
               share: "مشاركة",
               copyLink: "نسخ الرابط",
               copyText: "نسخ النص",
@@ -799,8 +875,8 @@
               sms: "رسالة نصية",
               moreApps: "المزيد…",
               study: "دراسة",
-              sourceQuran: "قرآن",
-              sourceHadith: "حديث",
+              sourceQuran: "القرآن",
+              sourceHadith: "الحديث",
               explore: "استكشاف",
               playAll: "تشغيل الكل",
               stop: "إيقاف",
@@ -822,8 +898,8 @@
               noSpeech: "لم يُلتقط أي كلام",
               micDenied: "تم رفض الوصول إلى الميكروفون",
               bookmarkRemoved: "أُزيلت من المحفوظات",
-              bookmarked: "حُفظت",
-              removed: "أُزيلت",
+              bookmarked: "تمّ الحفظ",
+              removed: "تمّت الإزالة",
               copyFailed: "تعذّر النسخ",
               linkCopied: "نُسخ الرابط",
               copied: "نُسخ",
@@ -840,18 +916,24 @@
           };
           const tr = computed(() => STR[lang.value]);
 
-          const isIndexingError = computed(() => error.value.startsWith(tr.value.indexing));
+          const isIndexingError = computed(() => error.value === "indexing");
+          const empty = computed(() => {
+            if (mode.value === "themes") return !!themes.value && !Object.keys(themes.value).length;
+            if (!searched.value || mode.value === "count") return false;
+            if (mode.value === "search") return !results.value.length;
+            return !qaAnswer.value?.answer && !qaAnswer.value?.citations?.length;
+          });
 
           const intents = [
             { id: "search", label: "Search", labelAr: "بحث", placeholder: "Search by meaning…", placeholderAr: "ابحث بالمعنى…", hasSearch: true },
             { id: "qa", label: "Ask", labelAr: "اسأل", placeholder: "Ask a question…", placeholderAr: "اطرح سؤالًا…", hasSearch: true },
-            { id: "reflect", label: "Reflect", labelAr: "تأمل", placeholder: "How are you feeling?", placeholderAr: "بماذا تشعر؟", hasSearch: true },
-            { id: "count", label: "Count", labelAr: "إحصاء", placeholder: "Count a word…", placeholderAr: "أحصِ كلمة…", hasSearch: true },
+            { id: "reflect", label: "Reflect", labelAr: "تأمّل", placeholder: "How are you feeling?", placeholderAr: "بماذا تشعر؟", hasSearch: true },
+            { id: "count", label: "Count", labelAr: "عدّ كلمة", placeholder: "Count a word…", placeholderAr: "أحصِ كلمة…", hasSearch: true },
           ];
           const explores = [
             { id: "browse", label: "Browse", labelAr: "تصفّح", hasSearch: false },
             { id: "themes", label: "Themes", labelAr: "المواضيع", hasSearch: false },
-            { id: "analytics", label: "Analytics", labelAr: "إحصائيات", hasSearch: false },
+            { id: "analytics", label: "Analytics", labelAr: "إحصاءات", hasSearch: false },
           ];
           const modes = [...intents, ...explores];
           const source = ref("quran");
@@ -890,8 +972,12 @@
             return s != null ? Math.round(s * 100) + "%" : "";
           }
           function fmt(n) {
-            return n != null ? Number(n).toLocaleString() : "0";
+            return Number(n || 0).toLocaleString(`${lang.value}-u-nu-latn`);
           }
+          const pluralRules = computed(() => new Intl.PluralRules(lang.value));
+          const noun = (key, n) => tr.value[key][pluralRules.value.select(n)] || tr.value[key].other;
+          const seg = (on) => (on ? "bg-surface text-gold shadow-sm font-semibold" : "text-ink-3 font-medium hover:text-ink-2");
+          const secondaryBtn = "px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold transition-colors";
           function scoreClass(s) {
             return s > 0.75 ? "bg-emerald/10 text-emerald" : s > 0.5 ? "bg-gold/10 text-gold" : "bg-surface-2 text-ink-3";
           }
@@ -990,6 +1076,7 @@
             wordAt.value = segments.value?.findLast((seg) => seg[1] <= t)?.[0] || 0;
             if (!audio.paused) requestAnimationFrame(trackWord);
           }
+          let playId = 0;
           function playAt(i) {
             const v = queue.value[i];
             if (!v) return continueBrowse();
@@ -998,7 +1085,8 @@
             buffering.value = true;
             segments.value = null;
             wordAt.value = 0;
-            if (reciter.value.timings) loadTimings(reciter.value, v.surah).then((t) => nowPlaying.value === v && (segments.value = t[verseKey(v)] || null));
+            const id = ++playId;
+            if (reciter.value.timings) loadTimings(reciter.value, v.surah).then((t) => id === playId && (segments.value = t[verseKey(v)] || null));
             audio.src = audioUrl(v);
             startAudio();
             const next = queue.value[i + 1];
@@ -1011,14 +1099,26 @@
               completeWird();
               return stopAudio();
             }
-            const [n, last, load] = browseJuz.value ? [browseJuz.value, 30, loadJuz] : [browseSurah.value, 114, loadSurah];
-            if (!n || n >= last || !isQueue(browseVerses.value)) return stopAudio();
+            const juz = browseJuz.value;
+            const n = juz || browseSurah.value;
+            if (!n || n >= (juz ? 30 : 114) || !isQueue(browseVerses.value)) return stopAudio();
             const q = queue.value;
-            await load(n + 1);
-            if (queue.value === q && browseVerses.value.length) playVerses(browseVerses.value);
+            try {
+              const data = await get(await (juz ? juzUrl(n + 1) : surahUrl(n + 1)));
+              if (queue.value !== q) return;
+              juz ? (browseJuz.value = n + 1) : (browseSurah.value = n + 1);
+              browseSurahData.value = data;
+              playVerses(browseVerses.value);
+            } catch (e) {
+              stopAudio();
+              showToast(e.message);
+            }
           }
           function stopAudio() {
+            playId++;
             audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
             queue.value = [];
             queueAt.value = -1;
             buffering.value = false;
@@ -1027,7 +1127,7 @@
             stopAudio();
             showToast("audioUnavailable");
           }
-          audio.onended = () => (++played < repeat.value ? audio.play() : playAt(queueAt.value + 1));
+          audio.onended = () => (++played < repeat.value ? startAudio() : playAt(queueAt.value + 1));
           audio.onerror = audioFailed;
           audio.onplay = () => {
             paused.value = false;
@@ -1037,7 +1137,7 @@
           audio.onwaiting = () => (buffering.value = true);
           audio.onplaying = () => (buffering.value = false);
           function togglePause() {
-            audio.paused ? audio.play() : audio.pause();
+            audio.paused ? startAudio() : audio.pause();
           }
           if ("mediaSession" in navigator) {
             watch([nowPlaying, chapters, reciter, lang], ([v]) => {
@@ -1050,9 +1150,12 @@
                   artwork: [{ src: `${location.origin}${API}/preview.png?quran=${verseKey(v)}`, sizes: "1200x630", type: "image/png" }],
                 });
             });
-            Object.entries({ play: togglePause, pause: togglePause, previoustrack: () => playAt(Math.max(queueAt.value - 1, 0)), nexttrack: () => playAt(queueAt.value + 1) }).forEach(
-              ([action, run]) => navigator.mediaSession.setActionHandler(action, run),
-            );
+            Object.entries({
+              play: () => nowPlaying.value && startAudio(),
+              pause: () => audio.pause(),
+              previoustrack: () => playAt(Math.max(queueAt.value - 1, 0)),
+              nexttrack: () => playAt(queueAt.value + 1),
+            }).forEach(([action, run]) => navigator.mediaSession.setActionHandler(action, run));
           }
           function playVerses(vs, start = 0) {
             queue.value = vs.map(({ surah, ayah }) => ({ surah, ayah }));
@@ -1068,8 +1171,9 @@
             if (!getSelection().isCollapsed) return;
             const key = `${surah}:${ayah}`;
             if (nowKey.value !== key) playAudio(surah, ayah);
+            const id = playId;
             const seg = reciter.value.timings && (await loadTimings(reciter.value, surah))[key]?.find((s) => s[0] === n);
-            if (!seg || nowKey.value !== key) return;
+            if (!seg || id !== playId) return;
             audio.currentTime = seg[1] / 1000;
             played = 0;
             startAudio();
@@ -1092,9 +1196,24 @@
           const verseKeys = computed(() => Object.values(chapters.value).flatMap((c) => Array.from({ length: c.verses }, (_, i) => `${c.id}:${i + 1}`)));
           const verseIndex = computed(() => new Map(verseKeys.value.map((key, i) => [key, i])));
           const verseLabel = (key) => `${surahName(Number(key.split(":")[0]))} ${key}`;
-          const wird = ref({ unit: "juz", pos: "1:1", at: null, last: null, streak: 0, khatms: 0, ...JSON.parse(localStorage.getItem("noor-wird") || "{}") });
+          function readWird() {
+            const saved = stored("noor-wird", {});
+            return {
+              unit: WIRD_UNITS.some((u) => u.id === saved.unit) ? saved.unit : "juz",
+              pos: saved.pos || "1:1",
+              at: saved.at || null,
+              last: saved.last || null,
+              streak: saved.streak || 0,
+              khatms: saved.khatms || 0,
+            };
+          }
+          const wird = ref(readWird());
+          addEventListener("storage", (e) => {
+            if (e.key === "noor-bookmarks") bookmarks.value = stored(e.key, []);
+            if (e.key === "noor-wird") wird.value = readWird();
+          });
           watch(wird, (w) => localStorage.setItem("noor-wird", JSON.stringify(w)), { deep: true });
-          const wirdUnit = computed(() => WIRD_UNITS.find((u) => u.id === wird.value.unit) || WIRD_UNITS[0]);
+          const wirdUnit = computed(() => WIRD_UNITS.find((u) => u.id === wird.value.unit));
           const wirdStarts = computed(() => (wirdUnit.value.div ? divisions.value[wirdUnit.value.div] || [] : verseKeys.value).filter((_, i) => i % wirdUnit.value.size === 0));
           const portionOf = (key) =>
             Math.max(
@@ -1106,32 +1225,41 @@
             const next = wirdStarts.value[wirdAt.value + 1];
             return [wirdStarts.value[wirdAt.value], verseKeys.value[next ? verseIndex.value.get(next) - 1 : verseKeys.value.length - 1], next];
           });
+          const wirdResume = computed(() => {
+            const i = verseIndex.value.get(wird.value.at);
+            return i >= verseIndex.value.get(wirdRange.value[0]) && i <= verseIndex.value.get(wirdRange.value[1]) ? wird.value.at : null;
+          });
           function portionName(k) {
             const { div, size } = wirdUnit.value;
-            if (!div) return wirdStarts.value[k];
+            if (!div) return verseLabel(wirdStarts.value[k]);
             if (size === 1) return `${tr.value[div]} ${k + 1}`;
             return `${tr.value.pages} ${k * size + 1}–${Math.min((k + 1) * size, divisions.value[div].length)}`;
           }
+          const now = ref(Date.now());
+          setInterval(() => (now.value = Date.now()), 60000);
+          addEventListener("visibilitychange", () => (now.value = Date.now()));
           function day(offset = 0) {
-            const d = new Date();
+            const d = new Date(now.value);
             d.setDate(d.getDate() + offset);
             return d.toLocaleDateString("en-CA");
           }
           const wirdDone = computed(() => wird.value.last === day());
           const wirdStreak = computed(() => ([day(), day(-1)].includes(wird.value.last) ? wird.value.streak : 0));
-          const wirdQueue = computed(() => browseWird.value === wird.value.pos && isQueue(browseVerses.value));
-          watch(nowKey, (key) => key && wirdQueue.value && (wird.value.at = key));
+          const inWird = computed(() => browseVerses.value.length > 0 && verseKey(browseVerses.value[0]) === wirdRange.value[0] && verseKey(browseVerses.value.at(-1)) === wirdRange.value[1]);
+          const wirdQueue = computed(() => inWird.value && isQueue(browseVerses.value));
+          watch(nowKey, (key) => key && trackVerse(key));
           function setWirdPortion(k) {
             wird.value.pos = wirdStarts.value[k];
             wird.value.at = null;
           }
           function setWirdUnit(id) {
-            const anchor = wird.value.at || wird.value.pos;
+            const anchor = wirdResume.value || wird.value.pos;
             wird.value.unit = id;
             wird.value.pos = wirdStarts.value[portionOf(anchor)];
             wird.value.at = anchor === wird.value.pos ? null : anchor;
           }
           function completeWird() {
+            now.value = Date.now();
             const w = wird.value;
             if (w.last !== day()) w.streak = w.last === day(-1) ? w.streak + 1 : 1;
             w.last = day();
@@ -1140,18 +1268,24 @@
             setWirdPortion(finished ? 0 : wirdAt.value + 1);
             showToast(finished ? "khatmDone" : "wirdDone");
           }
-          async function openWird(play) {
-            switchMode(modes.find((m) => m.id === "browse"));
+          async function openWird() {
             browseWird.value = wird.value.pos;
             await loadBrowse(rangeUrl(wirdRange.value[0], wirdRange.value[2]));
-            const i = Math.max(
-              browseVerses.value.findIndex((v) => verseKey(v) === wird.value.at),
-              0,
-            );
-            if (play) return playVerses(browseVerses.value, i);
+            if (!browseVerses.value.length) return;
             await nextTick();
-            document.querySelector(`[data-verse="${verseKey(browseVerses.value[i])}"]`)?.scrollIntoView({ block: "center" });
+            document.querySelector(`[data-verse="${verseKey(browseVerses.value[resumeIn(browseVerses.value)])}"]`)?.scrollIntoView({ block: "center" });
           }
+          const resumeIn = (vs) => Math.max(inWird.value && vs.length === browseVerses.value.length ? vs.findIndex((v) => verseKey(v) === wirdResume.value) : 0, 0);
+          function trackVerse(key) {
+            const at = (k) => verseIndex.value.get(k);
+            if (at(key) > at(wirdRange.value[0]) && at(key) <= at(wirdRange.value[1]) && !(at(wirdResume.value) >= at(key))) wird.value.at = key;
+          }
+          const reading = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && trackVerse(e.target.dataset.verse)), { rootMargin: "-50% 0px" });
+          watch(browseSurahData, async () => {
+            reading.disconnect();
+            await nextTick();
+            document.querySelectorAll("[data-browse] [data-verse]").forEach((el) => reading.observe(el));
+          });
           function setRepeat(n) {
             repeat.value = Number(n);
             localStorage.setItem("noor-repeat", n);
@@ -1168,70 +1302,26 @@
           watch(nowKey, (key) => key && queue.value.length > 1 && document.querySelector(`[data-verse="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
           watch(wordAt, (n) => n && document.querySelector(`[data-verse="${nowKey.value}"] [data-word="${n}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
-          async function showWords(surah, ayah) {
-            const key = surah + ":" + ayah;
-            if (verseWords.value[key]) {
-              const c = { ...verseWords.value };
-              delete c[key];
-              verseWords.value = c;
-              return;
-            }
-            try {
-              const d = await get(`${API}/words/${surah}/${ayah}`);
-              if (!d.words?.length) {
-                showToast("wordsUnavailable");
-                return;
-              }
-              verseWords.value = { ...verseWords.value, [key]: d.words };
-            } catch (e) {
-              showToast("wordsUnavailable");
+          function closePanel(store, key) {
+            const { [key]: _, ...rest } = store.value;
+            store.value = rest;
+          }
+          async function togglePanel(store, surah, ayah, url, pick, failKey) {
+            const key = `${surah}:${ayah}`;
+            if (store.value[key] !== undefined) return closePanel(store, key);
+            store.value = { ...store.value, [key]: null };
+            const value = await get(url).then(pick, () => null);
+            if (store.value[key] !== null) return;
+            if (value?.length) store.value = { ...store.value, [key]: value };
+            else {
+              closePanel(store, key);
+              showToast(failKey);
             }
           }
-
-          const verseRelated = ref({}),
-            verseTafsir = ref({}),
-            verseTrans = ref({});
-          async function toggleRelated(surah, ayah) {
-            const key = surah + ":" + ayah;
-            if (verseRelated.value[key]) {
-              const c = { ...verseRelated.value };
-              delete c[key];
-              verseRelated.value = c;
-              return;
-            }
-            try {
-              const d = await get(`${API}/related/${surah}/${ayah}?limit=5`);
-              verseRelated.value = { ...verseRelated.value, [key]: d.results || [] };
-            } catch (e) {
-              showToast("unavailable");
-            }
-          }
-          async function toggleTafsir(surah, ayah) {
-            const key = surah + ":" + ayah;
-            if (verseTafsir.value[key] !== undefined) {
-              const c = { ...verseTafsir.value };
-              delete c[key];
-              verseTafsir.value = c;
-              return;
-            }
-            verseTafsir.value = { ...verseTafsir.value, [key]: "" };
-            try {
-              const d = await get(`${API}/tafsir/${surah}/${ayah}`);
-              if (!d.tafsir) {
-                const c = { ...verseTafsir.value };
-                delete c[key];
-                verseTafsir.value = c;
-                showToast("tafsirUnavailable");
-                return;
-              }
-              verseTafsir.value = { ...verseTafsir.value, [key]: d.tafsir };
-            } catch (e) {
-              const c = { ...verseTafsir.value };
-              delete c[key];
-              verseTafsir.value = c;
-              showToast("tafsirUnavailable");
-            }
-          }
+          const showWords = (surah, ayah) => togglePanel(verseWords, surah, ayah, `${API}/words/${surah}/${ayah}`, (d) => d.words, "wordsUnavailable");
+          const toggleRelated = (surah, ayah) => togglePanel(verseRelated, surah, ayah, `${API}/related/${surah}/${ayah}?limit=5`, (d) => d.results, "unavailable");
+          const toggleTafsir = (surah, ayah) => togglePanel(verseTafsir, surah, ayah, `${API}/tafsir/${surah}/${ayah}`, (d) => d.tafsir, "tafsirUnavailable");
+          const toggleTrans = (surah, ayah) => togglePanel(verseTrans, surah, ayah, `${API}/translations/${surah}/${ayah}`, (d) => d.translations, "translationsUnavailable");
           function openRef(from, reference) {
             query.value = reference;
             mode.value = "search";
@@ -1242,33 +1332,6 @@
           function refQuery(from, reference) {
             return `?${from}=${from === "hadith" ? reference.toLowerCase().replace(" ", ":") : reference}`;
           }
-          async function toggleTrans(surah, ayah) {
-            const key = surah + ":" + ayah;
-            if (verseTrans.value[key] !== undefined) {
-              const c = { ...verseTrans.value };
-              delete c[key];
-              verseTrans.value = c;
-              return;
-            }
-            verseTrans.value = { ...verseTrans.value, [key]: null };
-            try {
-              const d = await get(`${API}/translations/${surah}/${ayah}`);
-              if (!d.translations?.length) {
-                const c = { ...verseTrans.value };
-                delete c[key];
-                verseTrans.value = c;
-                showToast("translationsUnavailable");
-                return;
-              }
-              verseTrans.value = { ...verseTrans.value, [key]: d.translations };
-            } catch (e) {
-              const c = { ...verseTrans.value };
-              delete c[key];
-              verseTrans.value = c;
-              showToast("translationsUnavailable");
-            }
-          }
-
           function switchMode(m) {
             history.replaceState(null, "", "/");
             mode.value = m.id;
@@ -1277,7 +1340,10 @@
             qaAnswer.value = null;
             countResult.value = null;
             themes.value = null;
+            pageRequest++;
+            loading.value = false;
             error.value = "";
+            errorDetail.value = "";
             if (m.id === "themes") loadThemes();
             else if (m.id === "analytics") loadAnalytics();
             else if (m.id === "browse") {
@@ -1291,6 +1357,7 @@
             switchMode(exploring.value ? intents[0] : explores[0]);
           }
 
+          const MAX_RECORDING_BYTES = 2_025_000;
           let mediaRecorder = null,
             audioChunks = [];
           async function toggleMic() {
@@ -1305,8 +1372,14 @@
             try {
               const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
               audioChunks = [];
+              let recorded = 0;
               mediaRecorder = new MediaRecorder(stream);
-              mediaRecorder.ondataavailable = (e) => e.data.size && audioChunks.push(e.data);
+              mediaRecorder.ondataavailable = (e) => {
+                if (!e.data.size) return;
+                audioChunks.push(e.data);
+                recorded += e.data.size;
+                if (recorded > MAX_RECORDING_BYTES && mediaRecorder.state === "recording") mediaRecorder.stop();
+              };
               mediaRecorder.onstop = async () => {
                 stream.getTracks().forEach((t) => t.stop());
                 recording.value = false;
@@ -1317,144 +1390,107 @@
                   fr.onload = () => res(String(fr.result).split(",")[1]);
                   fr.readAsDataURL(blob);
                 });
-                loading.value = true;
-                error.value = "";
-                try {
+                load(async () => {
                   const d = await post(`${API}/transcribe`, { audio: b64, content_type: type });
-                  if (d.text) {
-                    query.value = d.text;
+                  return () => {
+                    if (!d.text) return showToast("noSpeech");
+                    query.value = d.text.slice(0, searchInput.value.maxLength);
                     search();
-                  } else {
-                    loading.value = false;
-                    showToast("noSpeech");
-                  }
-                } catch (e) {
-                  loading.value = false;
-                  error.value = e.message;
-                }
+                  };
+                });
               };
-              mediaRecorder.start();
+              mediaRecorder.start(1000);
               recording.value = true;
             } catch (e) {
               showToast("micDenied");
             }
           }
 
-          async function search() {
+          let pageRequest = 0;
+          async function load(task) {
+            const id = ++pageRequest;
+            loading.value = true;
+            error.value = "";
+            errorDetail.value = "";
+            try {
+              const apply = await task();
+              if (id === pageRequest) apply();
+            } catch (e) {
+              if (id === pageRequest) error.value = e.message;
+            } finally {
+              if (id === pageRequest) loading.value = false;
+            }
+          }
+          function indexing(data) {
+            error.value = "indexing";
+            errorDetail.value = data.progress;
+          }
+          function search() {
             const q = query.value.trim();
             if (!q && currentMode.value?.hasSearch !== false) return;
             history.replaceState(null, "", "/");
-            loading.value = true;
-            error.value = "";
             results.value = [];
             qaAnswer.value = null;
             countResult.value = null;
             themes.value = null;
             searched.value = true;
-
-            try {
-              let data;
-              const sf = surahFilter.value || null;
-              switch (mode.value) {
-                case "search":
-                  data = source.value === "hadith" ? await post(`${API}/hadith/search`, { query: q, limit: 20 }) : await post(`${API}/search`, { query: q, limit: 20, surah_filter: sf });
-                  if (data.indexing) {
-                    error.value = `${tr.value.indexing} (${data.progress})`;
-                    break;
-                  }
-                  results.value = data.results || [];
-                  break;
-                case "qa":
-                  data = await post(`${API}/qa`, { question: q, online: onlineSearch.value });
-                  if (data.indexing) {
-                    error.value = `${tr.value.indexing} (${data.progress})`;
-                    break;
-                  }
-                  qaAnswer.value = data;
-                  break;
-                case "reflect":
-                  data = await post(`${API}/qa`, {
-                    question: `Someone shares that they are feeling: "${q}". Offer them brief comfort and guidance from the Qur'an and hadith, grounded in the passages and citing them.`,
-                    limit: 4,
-                  });
-                  if (data.indexing) {
-                    error.value = `${tr.value.indexing} (${data.progress})`;
-                    break;
-                  }
-                  qaAnswer.value = data;
-                  break;
-                case "count":
-                  data = await post(`${API}/count`, { word: q });
-                  countResult.value = data;
-                  break;
-              }
-            } catch (e) {
-              error.value = e.message;
-            } finally {
-              loading.value = false;
-            }
+            const m = mode.value;
+            const requests = {
+              search: () =>
+                source.value === "hadith" ? post(`${API}/hadith/search`, { query: q, limit: 20 }) : post(`${API}/search`, { query: q, limit: 20, surah_filter: surahFilter.value || null }),
+              qa: () => post(`${API}/qa`, { question: q, online: onlineSearch.value }),
+              reflect: () => post(`${API}/qa`, { question: q, limit: 4, reflect: true }),
+              count: () => post(`${API}/count`, { word: q }),
+            };
+            return load(async () => {
+              const data = await requests[m]();
+              if (data.indexing) return () => indexing(data);
+              return () => (m === "search" ? (results.value = data.results || []) : m === "count" ? (countResult.value = data) : (qaAnswer.value = data));
+            });
           }
 
-          async function loadThemes() {
-            loading.value = true;
-            error.value = "";
-            try {
-              themes.value = (await get(`${API}/analytics/themes`)).themes || {};
-            } catch (e) {
-              error.value = e.message;
-            } finally {
-              loading.value = false;
-            }
+          function loadThemes() {
+            return load(async () => {
+              const data = await get(`${API}/analytics/themes`);
+              return () => (themes.value = data.themes || {});
+            });
           }
 
-          async function loadAnalytics() {
-            loading.value = true;
-            error.value = "";
-            try {
-              const [surah, freq, dist, wc] = await Promise.allSettled([
-                get(`${API}/analytics/surah`),
-                get(`${API}/analytics/frequency`),
-                get(`${API}/analytics/distribution`),
-                get(`${API}/analytics/wordcloud`),
-              ]);
-              analyticsData.value = {
-                surah: surah.status === "fulfilled" ? surah.value : null,
-                frequency: freq.status === "fulfilled" ? freq.value : null,
+          function loadAnalytics() {
+            return load(async () => {
+              const settled = await Promise.allSettled(["surah", "frequency", "distribution", "wordcloud"].map((name) => get(`${API}/analytics/${name}`)));
+              if (settled.every((r) => r.status === "rejected")) throw settled[0].reason;
+              const [surah, frequency, dist, wc] = settled.map((r) => r.value);
+              return () => {
+                analyticsData.value = { surah, frequency };
+                distribution.value = dist?.themes;
+                wordcloudImg.value = wc?.wordcloud_image;
               };
-              distribution.value = dist.status === "fulfilled" ? dist.value?.themes : null;
-              wordcloudImg.value = wc.status === "fulfilled" ? wc.value?.wordcloud_image : null;
-            } catch (e) {
-              error.value = e.message;
-            } finally {
-              loading.value = false;
-            }
+            });
           }
 
-          async function loadBrowse(url) {
-            loading.value = true;
-            error.value = "";
-            try {
-              browseSurahData.value = await get(url);
-            } catch (e) {
-              error.value = e.message;
-            } finally {
-              loading.value = false;
-            }
+          function loadBrowse(url) {
+            return load(async () => {
+              const data = await get(await url);
+              return () => (browseSurahData.value = data);
+            });
           }
           const rangeUrl = (start, end) => `${API}/verses?start=${start}${end ? `&end=${end}` : ""}`;
+          const surahUrl = (n) => `${API}/search/surah/${n}`;
+          const juzUrl = (n) => loadMeta().then(() => rangeUrl(divisions.value.juz[n - 1], divisions.value.juz[n]));
           function loadSurah(n) {
             browseSurah.value = n;
-            return loadBrowse(`${API}/search/surah/${n}`);
+            return loadBrowse(surahUrl(n));
           }
           function loadJuz(n) {
             browseJuz.value = n;
-            return loadBrowse(rangeUrl(divisions.value.juz[n - 1], divisions.value.juz[n]));
+            return loadBrowse(juzUrl(n));
           }
 
           async function request(url, init) {
             const r = await fetch(url, init).catch(() => ({ ok: false }));
             if (r.ok) return r.json();
-            throw new Error(r.status === 429 ? tr.value.tooMany : tr.value.requestFailed);
+            throw new Error(r.status === 429 ? "tooMany" : "requestFailed");
           }
           function get(url) {
             return request(url);
@@ -1505,19 +1541,21 @@
           const pictures = new Map();
           function picture(r) {
             const url = `${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${dark.value ? "dark" : "light"}`;
-            if (!pictures.has(url))
-              pictures.set(
-                url,
-                fetch(url)
-                  .then((res) => {
-                    if (res.ok) return res.blob();
-                    throw new Error(`Error ${res.status}`);
-                  })
-                  .catch((e) => {
-                    pictures.delete(url);
-                    throw e;
-                  }),
-              );
+            if (!pictures.has(url)) {
+              const entry = { blob: null };
+              entry.promise = fetch(url)
+                .then((res) => {
+                  if (res.ok) return res.blob();
+                  throw new Error(`Error ${res.status}`);
+                })
+                .then((blob) => (entry.blob = blob))
+                .catch((e) => {
+                  pictures.delete(url);
+                  throw e;
+                });
+              pictures.set(url, entry);
+              if (pictures.size > 10) pictures.delete(pictures.keys().next().value);
+            }
             return pictures.get(url);
           }
           function shareText(r) {
@@ -1538,7 +1576,7 @@
             toClipboard(() => navigator.clipboard.writeText(shareText(r)), "copied");
           }
           function copyImage(r) {
-            toClipboard(() => navigator.clipboard.write([new ClipboardItem({ "image/png": picture(r) })]), "imageCopied");
+            toClipboard(() => navigator.clipboard.write([new ClipboardItem({ "image/png": picture(r).promise })]), "imageCopied");
           }
           function shareNative(r) {
             share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
@@ -1592,23 +1630,26 @@
           }
           async function sendImage(r) {
             try {
-              const blob = await picture(r);
+              const entry = picture(r);
+              const blob = entry.blob || (await entry.promise);
               const name = `noor-${shareQuery(r).slice(1).replace(/\W/g, "-")}.png`;
               if (sharesFiles) return share({ files: [new File([blob], name, { type: "image/png" })], title: refLabel(r), text: shareUrl(r) });
               const a = document.createElement("a");
               a.href = URL.createObjectURL(blob);
               a.download = name;
               a.click();
-              URL.revokeObjectURL(a.href);
+              setTimeout(() => URL.revokeObjectURL(a.href), 40000);
               showToast("imageSaved");
             } catch (e) {
               showToast("imageFailed");
             }
           }
 
+          let toastTimer;
           function showToast(key) {
-            toast.value = tr.value[key];
-            setTimeout(() => (toast.value = ""), 2000);
+            toast.value = key;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => (toast.value = ""), 2000);
           }
 
           function onKeydown(e) {
@@ -1619,29 +1660,26 @@
             }
           }
 
+          async function loadStats() {
+            stats.value = await get(`${API}/stats`).catch(() => stats.value);
+            if (!stats.value?.quran_ready || !stats.value?.hadith_ready) setTimeout(loadStats, 5000);
+          }
           onMounted(async () => {
             document.addEventListener("keydown", onKeydown);
             const [from, reference] = [...new URLSearchParams(location.search)].find(([k, v]) => v && ["quran", "hadith"].includes(k)) || [];
             if (from) openRef(from, reference);
-            try {
-              stats.value = await get(`${API}/stats`);
-            } catch (e) {}
-            try {
-              const d = await get(`${API}/chapters`);
-              const m = {};
-              (d.chapters || []).forEach((c) => (m[c.id] = c));
-              chapters.value = m;
-              divisions.value = d.divisions || {};
-            } catch (e) {}
+            loadStats();
+            loadMeta().catch(() => {});
             try {
               const d = await get(`${API}/daily`);
-              dailyVerse.value = d.verse || null;
+              dailyVerse.value = d.verse;
             } catch (e) {}
-            nextTick(() => searchInput.value?.focus());
+            if (!from && matchMedia("(pointer: fine)").matches) nextTick(() => searchInput.value?.focus());
           });
           onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 
           provide("ctx", {
+            resumeIn,
             tr,
             ar,
             isArabic,
@@ -1705,6 +1743,8 @@
             portionOf,
             verseLabel,
             browseWird,
+            inWird,
+            wirdResume,
             setWirdUnit,
             setWirdPortion,
             wirdDone,
@@ -1721,6 +1761,8 @@
             browseSurah,
             browseSurahData,
             isIndexingError,
+            errorDetail,
+            empty,
             dark,
             toggleTheme,
             lang,
@@ -1729,6 +1771,9 @@
             toggleLang,
             isArabic,
             fmt,
+            noun,
+            seg,
+            secondaryBtn,
             mdLite,
             distPct,
             switchMode,

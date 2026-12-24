@@ -19,7 +19,6 @@ for surah in data:
             "surah_no": surah["id"],
             "ayah_no_surah": verse["id"],
             "ayah_en": verse.get("translation", ""),
-            "ayah_ar": verse.get("text", ""),
         })
 
 pd.DataFrame(rows).to_csv(OUT, index=False)

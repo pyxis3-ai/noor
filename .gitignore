@@ -10,8 +10,8 @@ venv/
 *.db
 /data/*
 !/data/*.json
+!/data/*.txt
 
 node_modules/
 src/build-tmp/
 .claude/
-node_modules

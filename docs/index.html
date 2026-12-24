@@ -28,7 +28,7 @@
         --line: #322c1c;
         --text: #f1ece0;
         --muted: #a89f8a;
-        --faint: #6b6450;
+        --faint: #8a8167;
         --gold: #dcab4e;
         --gold2: #f0cd79;
         --green: #5aa98c;
@@ -395,7 +395,7 @@
     <div class="rule"></div>
     <nav class="bar">
       <div class="wrap">
-        <span class="brand">Noor<span class="ar">نور</span></span>
+        <span class="brand">Noor<span class="ar" lang="ar">نور</span></span>
         <span class="links">
           <a href="#features">Features</a>
           <a href="https://github.com/pyxis3-ai/noor">Source</a>
@@ -409,11 +409,11 @@
         <div class="glyph">نُور</div>
         <h1>Search the Qur'an &amp; Hadith <em>by meaning</em>.</h1>
         <p class="lead">
-          Noor is AI semantic search over the Qur'an and Hadith. Ask in Arabic or English - <em>"verses about patience in adversity"</em>, <em>"حديث عن حقوق الجار"</em> - and get matches by meaning,
-          not keyword, with cited and grounded answers.
+          Noor is AI semantic search over the Qur'an and Hadith. Ask in Arabic or English - <em>"verses about patience in adversity"</em>,
+          <em class="ar" lang="ar" dir="rtl">"حديث عن حقوق الجار"</em> - and get matches by meaning, not keyword, with cited and grounded answers.
         </p>
         <div class="cta">
-          <a class="btn primary" href="https://app.noor.pyxis3.ai">Launch noor</a>
+          <a class="btn primary" href="https://app.noor.pyxis3.ai">Launch Noor</a>
           <a class="btn ghost" href="https://github.com/pyxis3-ai/noor">View source</a>
         </div>
         <div class="shot-frame"><img src="screenshot-dark.png" alt="Noor semantic search" loading="lazy" /></div>
@@ -454,7 +454,7 @@
           <div class="feat">
             <span class="tag">Themes</span>
             <h3>Light &amp; dark</h3>
-            <p>An Arabic-first interface that stays calm to read in either theme.</p>
+            <p>An Arabic and English interface that stays calm to read in either theme.</p>
           </div>
         </div>
       </div>
@@ -470,7 +470,7 @@
           <img src="screenshot-light.png" alt="Noor - light theme" loading="lazy" />
           <img src="screenshot-dark.png" alt="Noor - dark theme" loading="lazy" />
         </div>
-        <p class="cap">Arabic-first, in light or dark.</p>
+        <p class="cap">Arabic and English, in light or dark.</p>
       </div>
     </section>
 
@@ -480,8 +480,7 @@
         <h2>The whole index is one file.</h2>
         <p class="built">
           Multilingual embeddings in a <code>sqlite-vec</code> vector store - the entire corpus index is a single SQLite file, deployable on hardware as small as a Raspberry Pi. A
-          <code>FastAPI</code> backend, a single-file <code>Vue 3</code> frontend, and <code>nginx</code> at the edge. Q&amp;A and voice are reached server-side, so no model keys ever reach the
-          browser.
+          <code>FastAPI</code> backend, a single-file <code>Vue 3</code> frontend, and <code>nginx</code> at the edge. Q&amp;A and voice run server-side, so no model keys ever reach the browser.
         </p>
       </div>
     </section>

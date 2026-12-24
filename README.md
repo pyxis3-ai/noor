@@ -25,7 +25,7 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 - **Vector store** backed by `sqlite-vec` - embeddings live in a single SQLite file, no separate DB to operate
 - **TF-IDF + KMeans clustering** for topic discovery and concept maps
 - **Word-cloud generation** over the corpus
-- **Light & dark**, Arabic-first single-file Vue 3 frontend, FastAPI backend, nginx edge
+- **Light & dark**, Arabic and English single-file Vue 3 frontend, FastAPI backend, nginx edge
 
 ## Stack
 
@@ -33,7 +33,7 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 | ------------ | ------------------------------------------ | -------------------------------------------------------- |
 | Embeddings   | `intfloat/multilingual-e5-small` (384-dim) | Strong multilingual baseline; small enough to run on CPU |
 | Vector store | `sqlite-vec`                               | Zero-ops, file-backed, deployable on any host            |
-| API          | FastAPI + Pydantic v2                      | Async + automatic schema                                 |
+| API          | FastAPI + Pydantic v2                      | Validated requests + automatic schema                    |
 | Frontend     | Vue 3, vendored in `assets/` (no bundler)  | One HTML file, fastest possible iteration                |
 | Edge         | nginx                                      | Static + reverse proxy to `/api/`                        |
 
@@ -43,12 +43,12 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 pip install -r requirements.txt
 export NOOR_DATA_DIR=./data   # holds quran-dataset.csv; models and vectors.db are created here
 python prepare_dataset.py     # one-time: builds quran-dataset.csv (6,236 verses)
-python main.py
-# API on http://localhost:8000
-# Frontend served via nginx at http://localhost:3000 (see nginx.conf)
+python main.py               # API on http://localhost:8000
 ```
 
-`NOOR_DATA_DIR` defaults to `/config`. The embedding model downloads into its `models/` on the first start and loads from there afterwards without contacting Hugging Face. `prepare_dataset.py` builds the Quran CSV there from [quran-json](https://github.com/risan/quran-json) (Saheeh International translation, CC-BY-SA 4.0); Hadith collections are fetched from a CDN on first run.
+For the frontend on http://localhost:3000, run nginx with `nginx.conf` after pointing its `root` at this folder; it serves `index.html` and passes `/api/` to port 8000.
+
+`NOOR_DATA_DIR` defaults to `/config`. The embedding model downloads into its `models/` on the first start and loads from there afterwards without contacting Hugging Face. `prepare_dataset.py` builds the Quran CSV there from [quran-json](https://github.com/risan/quran-json) (Saheeh International translation, CC-BY-SA 4.0); Hadith collections are fetched from a CDN on first run. Word counts use the [Tanzil Project](https://tanzil.net) Simple Clean text, kept verbatim with its notice in `data/quran-simple-clean.txt`.
 
 ## Architecture notes
 
@@ -56,7 +56,7 @@ The encoder loads at startup; the corpus is indexed in a background thread so th
 
 Indexing is idempotent: re-running skips already-indexed rows via a count-based resume, and changing the embedding model triggers a full rebuild. Storage paths are rooted at `NOOR_DATA_DIR`.
 
-Q&A and voice are backed by two optional services, reached server-side so no model keys reach the browser: a Claude-compatible gateway (`AIGW_URL`, `AIGW_KEY`, `AIGW_MODEL`) for grounded answers, and a Whisper transcription service (`STT_URL`, `STT_MODEL`) for voice. If either is unset or unreachable, only its endpoint returns 502 - the rest of the app is unaffected.
+Q&A and voice are backed by two optional services, called server-side so no model keys reach the browser: a Claude-compatible gateway (`AIGW_URL`, `AIGW_KEY`, `AIGW_MODEL`) for grounded answers, and a Whisper transcription service (`STT_URL`, `STT_MODEL`) for voice. If either is unset or unreachable, only its endpoint returns 502 - the rest of the app is unaffected.
 
 ## Why
 

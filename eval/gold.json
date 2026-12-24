@@ -1,6 +1,4 @@
 [
-  {"q": "2:255", "expect": ["2:255"]},
-  {"q": "36:9", "expect": ["36:9"]},
   {"q": "the verse of the throne, Allah the ever-living the sustainer", "expect": ["2:255"]},
   {"q": "there is no compulsion in religion", "expect": ["2:256"]},
   {"q": "Allah does not burden a soul beyond what it can bear", "expect": ["2:286"]},

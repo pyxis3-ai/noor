@@ -72,7 +72,6 @@
       h1,
       h2,
       h3,
-      h4,
       p,
       li,
       dd,
@@ -80,9 +79,8 @@
       figcaption {
         text-wrap: pretty;
       }
-      h1 > em,
-      h1 > span {
-        white-space: nowrap;
+      h1 > em {
+        display: inline-block;
       }
       body {
         margin: 0;
@@ -418,7 +416,7 @@
     <header class="hero">
       <div class="wrap">
         <div class="glyph">نُور</div>
-        <h1>Search the Qur'an &amp; Hadith <em>by meaning</em>.</h1>
+        <h1>Search the Qur'an &amp; Hadith <em>by meaning.</em></h1>
         <p class="lead">
           Noor is AI semantic search over the Qur'an and Hadith. Ask in Arabic or English - <em>"verses about patience in adversity"</em>,
           <em class="ar" lang="ar" dir="rtl">"حديث عن حقوق الجار"</em> - and get matches by meaning, not keyword, with cited and grounded answers.

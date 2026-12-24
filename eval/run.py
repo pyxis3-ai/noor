@@ -49,7 +49,7 @@ for name in ("gold.json", "gold-ar.json"):
 print("\n[self-retrieval: a verse's translation should retrieve itself]")
 pool = []
 for s in (2, 18, 36, 55, 67, 76):
-    for v in get(f"/api/search/surah/{s}")["verses"]:
+    for v in get(f"/api/verses?start={s}:1&end={s + 1}:1")["verses"]:
         if v.get("translation") and len(v["translation"]) > 50:
             pool.append((f"{s}:{v['ayah']}", v["translation"]))
 random.seed(0)

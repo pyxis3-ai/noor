@@ -160,7 +160,6 @@ class SearchQuery(HadithQuery):
 
 class CountQuery(BaseModel):
     word: str = Field(max_length=500)
-    case_sensitive: bool = False
 
 class QAQuery(BaseModel):
     question: str = Field(max_length=500)
@@ -436,8 +435,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Noor", lifespan=lifespan)
 
-def _indexing(progress):
-    return {"results": [], "total": 0, "indexing": True, "progress": progress}
+def _indexing(s):
+    return {"indexing": True, "progress": s.index_progress}
 
 def _format_context(verses, hadith):
     lines = [f"[{v['surah']}:{v['ayah']}] {v['translation']}" for v in verses]
@@ -528,7 +527,7 @@ def _verse_by_ref(state, q):
     row = df[(df[COL_SURAH] == surah) & (df[COL_AYAH] == ayah)]
     if row.empty:
         return None
-    return _verse_records(row)[0] | {"score": 1.0}
+    return _verse_records(row)[0]
 
 def _hadith_by_ref(state, q):
     ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
@@ -538,7 +537,7 @@ def _hadith_by_ref(state, q):
         f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
         [f"{ref.group(1).capitalize()} {ref.group(2)}"],
     ).fetchone()
-    return dict(zip(HADITH_COLS, row), score=1.0) if row else None
+    return dict(zip(HADITH_COLS, row)) if row else None
 
 def _shared(state, quran, hadith, lang="en"):
     if verse := _verse_by_ref(state, quran.strip()):
@@ -622,24 +621,27 @@ def _quran_search(s, q, limit, surah=None):
 
 def _search(s, ready, query, find):
     if not ready:
-        return _indexing(s.index_progress)
+        return _indexing(s)
     q = query.query.strip()
-    results = find(q) if q else []
-    return {"results": results, "total": len(results)}
+    return {"results": find(q) if q else []}
 
 @app.post("/api/search", dependencies=_rate_limit(60))
 def search_verses(query: SearchQuery, request: Request):
     s = request.app.state
-    return _search(
-        s, s.quran_ready, query, lambda q: [v] if (v := _verse_by_ref(s, q)) else _quran_search(s, q, query.limit, query.surah_filter)
-    )
+    return _search(s, s.quran_ready, query, lambda q: _quran_search(s, q, query.limit, query.surah_filter))
 
 @app.post("/api/hadith/search", dependencies=_rate_limit(60))
 def search_hadith(query: HadithQuery, request: Request):
     s = request.app.state
     return _search(
-        s, s.hadith_ready, query, lambda q: [h] if (h := _hadith_by_ref(s, q)) else _vec_search(s.db, HADITH, s.embed(q), query.limit)
+        s, s.hadith_ready, query, lambda q: [h | {"score": 1.0}] if (h := _hadith_by_ref(s, q)) else _vec_search(s.db, HADITH, s.embed(q), query.limit)
     )
+
+@app.get("/api/refs", dependencies=_rate_limit(30))
+def refs(request: Request, ref: list[str] = Query(max_length=500)):
+    """Verses and hadith by reference, such as 2:255 or Bukhari 1, in the order asked."""
+    s = request.app.state
+    return {"results": [found for r in ref if (found := _verse_by_ref(s, r) or _hadith_by_ref(s, r))]}
 
 TAFSIR_ID = 169
 TAFSIR_IN_PROMPT = 1400
@@ -664,14 +666,14 @@ def _tafsir(verse_key):
 
 def _qa(s, query):
     if not s.quran_ready:
-        return {"answer": "", "citations": [], "indexing": True, "progress": s.index_progress}
+        return _indexing(s)
     q = query.question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     verses = _quran_search(s, q, query.limit)
     hadith = _vec_search(s.db, HADITH, s.embed(q), 3) if s.hadith_ready else []
     context = _format_context(verses, hadith)
-    online = None
+    online = False
     if query.online:
         vk = f"{verses[0]['surah']}:{verses[0]['ayah']}"
         try:
@@ -680,7 +682,7 @@ def _qa(s, query):
             tafsir = ""
         if tafsir:
             context += f"\n\nClassical commentary (Tafsir Ibn Kathir, retrieved online from Quran.com) on {vk}:\n{tafsir}"
-            online = {"via": "Quran.com"}
+            online = True
     answer = _aigw_chat(REFLECT_SYSTEM if query.reflect else QA_SYSTEM, q, context)
     return {"answer": answer, "citations": verses + hadith, "online": online}
 
@@ -707,7 +709,7 @@ def count_word(query: CountQuery, request: Request):
     column, pattern = (
         (COL_PLAIN, re.escape(word)) if _ARABIC.search(word) else (COL_EN, rf"\b{re.escape(word)}\b")
     )
-    counts = df[column].str.count(pattern, flags=0 if query.case_sensitive else re.IGNORECASE)
+    counts = df[column].str.count(pattern, flags=re.IGNORECASE)
     mask = counts > 0
     return {
         "word": query.word.strip(),
@@ -722,7 +724,7 @@ def related(surah: int, ayah: int, request: Request, limit: int = Query(6, ge=1,
     _verse_key(surah, ayah)
     s = request.app.state
     if not s.quran_ready:
-        return {"results": [], "indexing": True, "progress": s.index_progress}
+        return _indexing(s)
     row = s.db.execute(
         f"SELECT embedding FROM {QURAN_EN[0]} WHERE rowid=(SELECT verse_id FROM quran_metadata WHERE surah=? AND ayah=?)",
         [surah, ayah],
@@ -788,12 +790,6 @@ def translations(surah: int, ayah: int):
 def chapters():
     return {"chapters": _data_file("chapters.json"), "divisions": _data_file("divisions.json")}
 
-@app.get("/api/daily", dependencies=_rate_limit(30))
-def daily(request: Request):
-    """Verse of the day: one verse picked deterministically by date."""
-    df = request.app.state.df_verses
-    return {"verse": _verse_records(df.iloc[[int(time.time() // 86400) % len(df)]])[0]}
-
 VERSE_KEY = r"^\d{1,3}:\d{1,3}$"
 LARGEST_MANZIL = 1606
 VERSE_FIELDS = {COL_SURAH: "surah", COL_AYAH: "ayah", COL_AR: "text", COL_EN: "translation"}
@@ -815,30 +811,6 @@ def verse_range(request: Request, start: str = Query(pattern=VERSE_KEY), end: st
     if within.sum() > LARGEST_MANZIL:
         raise HTTPException(status_code=422, detail="Range too long")
     return {"verses": _verse_records(df[within])}
-
-@app.get("/api/analytics/surah", dependencies=_rate_limit(30))
-def surah_analytics(request: Request):
-    df = request.app.state.df_verses
-    sizes = df.groupby(COL_SURAH).size()
-    return {
-        "total_surahs": int(sizes.size),
-        "total_verses": len(df),
-        "average_verses_per_surah": round(len(df) / sizes.size, 1),
-    }
-
-@app.get("/api/analytics/frequency", dependencies=_rate_limit(30))
-def word_frequency(request: Request):
-    df = request.app.state.df_verses
-    return {"total_unique_words": len(set(" ".join(df[COL_PLAIN]).split()))}
-
-@app.get("/api/analytics/distribution", dependencies=_rate_limit(30))
-def theme_distribution(request: Request):
-    en = request.app.state.df_verses[COL_EN]
-    distribution = {
-        theme: int(en.str.contains(rf"\b(?:{'|'.join(keywords)})", case=False).sum())
-        for theme, keywords in THEMES.items()
-    }
-    return {"themes": distribution}
 
 def _cached(s, key, build):
     with s.cache_lock:
@@ -862,37 +834,30 @@ def _theme_clusters(s):
         themes[int(cid)] = {"keywords": keywords.tolist(), "size": len(members)}
     return themes
 
-def _wordcloud(s):
+def _analytics(s):
     from wordcloud import WordCloud
 
+    df = s.df_verses
     image = (
         WordCloud(width=800, height=400, background_color="white", colormap="viridis", max_words=100)
-        .generate(" ".join(s.df_verses[COL_EN]))
+        .generate(" ".join(df[COL_EN]))
         .to_image()
     )
     buf = io.BytesIO()
     image.save(buf, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    return {
+        "unique_words": len(set(" ".join(df[COL_PLAIN]).split())),
+        "themes": {theme: int(df[COL_EN].str.contains(rf"\b(?:{'|'.join(words)})", case=False).sum()) for theme, words in THEMES.items()},
+        "wordcloud": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(),
+    }
 
 @app.get("/api/analytics/themes", dependencies=_rate_limit(30))
 def theme_clusters(request: Request):
     return {"themes": _cached(request.app.state, "themes", _theme_clusters)}
 
-@app.get("/api/analytics/wordcloud", dependencies=_rate_limit(30))
-def wordcloud(request: Request):
-    return {"wordcloud_image": _cached(request.app.state, "wordcloud", _wordcloud)}
-
-@app.get("/api/search/surah/{surah_no}", dependencies=_rate_limit(60))
-def get_surah(surah_no: int, request: Request):
-    df = request.app.state.df_verses
-    verses = df[df[COL_SURAH] == surah_no]
-    if verses.empty:
-        raise HTTPException(status_code=404, detail=f"Surah {surah_no} not found")
-    return {
-        "surah": surah_no,
-        "total_verses": len(verses),
-        "verses": _verse_records(verses),
-    }
+@app.get("/api/analytics", dependencies=_rate_limit(30))
+def analytics(request: Request):
+    return _cached(request.app.state, "analytics", _analytics)
 
 if __name__ == "__main__":
     import signal

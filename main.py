@@ -1,5 +1,4 @@
 import base64
-import functools
 import html
 import http.client
 import io
@@ -13,7 +12,7 @@ import threading
 import time
 import urllib.request
 from contextlib import asynccontextmanager
-from functools import cache, lru_cache
+from functools import cache, lru_cache, partial, wraps
 from typing import Literal
 
 import anyio
@@ -29,10 +28,11 @@ logger.setLevel(logging.INFO)
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
 EMBED_DIM = 384
-QURAN_INDEX_VERSION = "4-english-and-arabic"
-HADITH_INDEX_VERSION = "2-without-empty"
+QURAN_INDEX_VERSION = f"{MODEL_NAME}/4-english-and-arabic"
+HADITH_INDEX_VERSION = f"{MODEL_NAME}/2-without-empty"
 BATCH = 64
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("NOOR_DATA_DIR", "/config")
 DB_PATH = os.path.join(DATA_DIR, "vectors.db")
 CSV_PATH = os.path.join(DATA_DIR, "quran-dataset.csv")
@@ -47,7 +47,7 @@ AIGW_MAX_TOKENS = 2048
 STT_URL = os.environ.get("STT_URL", "http://stt.stt.svc.cluster.local:8000")
 STT_MODEL = os.environ.get("STT_MODEL", "Systran/faster-whisper-small")
 
-def _rate_limit(limit, window=60.0):
+def _rate_limit(limit):
     visits: dict[str, tuple[int, float]] = {}
     next_prune = 0.0
 
@@ -58,10 +58,10 @@ def _rate_limit(limit, window=60.0):
         if now > next_prune:
             for k in [k for k, (_, reset) in visits.items() if now > reset]:
                 del visits[k]
-            next_prune = now + window
+            next_prune = now + 60
         count, reset = visits.get(ip, (0, 0.0))
         if now > reset:
-            count, reset = 0, now + window
+            count, reset = 0, now + 60
         if count >= limit:
             raise HTTPException(status_code=429, detail="Too many requests - slow down.")
         visits[ip] = (count + 1, reset)
@@ -88,16 +88,8 @@ QURAN_EN = ("quran_vec", "quran_metadata", "verse_id", QURAN_COLS)
 QURAN_AR = ("quran_ar_vec", "quran_metadata", "verse_id", QURAN_COLS)
 HADITH = ("hadith_vec", "hadith_metadata", "hadith_id", HADITH_COLS)
 
-HADITH_SOURCES = (
-    (
-        "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-bukhari.json",
-        "Sahih Bukhari",
-    ),
-    (
-        "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-muslim.json",
-        "Sahih Muslim",
-    ),
-)
+HADITH_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-{}.json"
+HADITH_COLLECTIONS = ("Bukhari", "Muslim")
 
 THEMES = {
     "Faith & Belief": ["believe", "faith", "trust", "Allah", "Lord"],
@@ -139,17 +131,12 @@ def _vec_search(db, collection, query_emb, limit, surah=None):
         f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{within} ORDER BY distance",
         [serialize_f32(query_emb), limit, *([surah] if surah else [])],
     ).fetchall()
-    if not hits:
-        return []
-    ids = [h[0] for h in hits]
-    score = {h[0]: max(0.0, 1.0 - h[1]) for h in hits}
-    placeholders = ",".join("?" * len(ids))
     rows = db.execute(
-        f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({placeholders})",
-        ids,
-    ).fetchall()
-    meta = {r[0]: r[1:] for r in rows}
-    return [dict(zip(columns, meta[i]), score=score[i]) for i in ids if i in meta]
+        f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(hits))})",
+        [rowid for rowid, _ in hits],
+    )
+    meta = {rowid: values for rowid, *values in rows}
+    return [dict(zip(columns, meta[rowid]), score=max(0.0, 1.0 - distance)) for rowid, distance in hits if rowid in meta]
 
 class HadithQuery(BaseModel):
     query: str = Field(max_length=500)
@@ -178,14 +165,8 @@ def _connect():
     db.enable_load_extension(True)
     sqlite_vec.load(db)
     db.enable_load_extension(False)
-    for pragma in (
-        "PRAGMA journal_mode=WAL",
-        "PRAGMA synchronous=NORMAL",
-        "PRAGMA cache_size=10000",
-        "PRAGMA temp_store=MEMORY",
-        "PRAGMA mmap_size=268435456",
-    ):
-        db.execute(pragma)
+    for pragma in ("journal_mode=WAL", "synchronous=NORMAL", "cache_size=10000", "temp_store=MEMORY", "mmap_size=268435456"):
+        db.execute(f"PRAGMA {pragma}")
     return db
 
 def _create_vec(db, table):
@@ -216,8 +197,7 @@ def _rebuild_on_change(db, key, version, tables, clear):
     for table in tables:
         db.execute(f"DROP TABLE IF EXISTS {table}")
         _create_vec(db, table)
-    for statement in clear:
-        db.execute(statement)
+    db.execute(clear)
     db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [key, version])
     db.commit()
 
@@ -238,11 +218,8 @@ def _run_batches(state, stop, total, label, start, persist):
 
 def _index_quran(state, stop, build=True):
     db = state.db
-    df = state.df_verses
-    total = len(df)
-    _rebuild_on_change(
-        db, "quran_index_version", f"{MODEL_NAME}/{QURAN_INDEX_VERSION}", (QURAN_EN[0], QURAN_AR[0]), ["DELETE FROM quran_metadata"]
-    )
+    total = len(state.df_verses)
+    _rebuild_on_change(db, "quran_index_version", QURAN_INDEX_VERSION, (QURAN_EN[0], QURAN_AR[0]), "DELETE FROM quran_metadata")
     start = db.execute(f"SELECT COUNT(*) FROM {QURAN_EN[0]}").fetchone()[0]
     if start >= total:
         state.quran_ready = True
@@ -250,7 +227,7 @@ def _index_quran(state, stop, build=True):
     if not build:
         return
     simple = _simple_text()
-    records = [(j, *v.values()) for j, v in enumerate(_verse_records(df))]
+    records = [(j, *v.values()) for j, v in enumerate(_verse_records(state.df_verses))]
 
     def persist(i, j):
         batch = records[i:j]
@@ -267,19 +244,13 @@ def _index_quran(state, stop, build=True):
         state.quran_ready = True
         logger.info("Quran index complete (%d)", total)
 
-def _hadith_records(url, name):
-    short = name.split()[-1]
+def _hadith_records(name):
     return _fetch_json(
-        urllib.request.Request(url),
+        urllib.request.Request(HADITH_URL.format(name.lower())),
         lambda d: [
-            {
-                "collection": name,
-                "hadith_number": str(h["hadithnumber"]),
-                "text": h["text"].strip()[:9900],
-                "reference": f"{short} {h['hadithnumber']}",
-            }
+            (f"Sahih {name}", str(h["hadithnumber"]), text[:9900], f"{name} {h['hadithnumber']}")
             for h in d["hadiths"]
-            if h["text"].strip()
+            if (text := h["text"].strip())
         ],
         "Hadith collection",
         30,
@@ -289,21 +260,14 @@ def _download_hadith(stop):
     delay = 10
     while not stop.is_set():
         try:
-            return [r for url, name in HADITH_SOURCES for r in _hadith_records(url, name)]
+            return [record for name in HADITH_COLLECTIONS for record in _hadith_records(name)]
         except HTTPException:
             stop.wait(delay)
             delay = min(delay * 2, 1800)
-    return None
 
 def _index_hadith(state, stop, build=True):
     db = state.db
-    _rebuild_on_change(
-        db,
-        "hadith_index_version",
-        f"{MODEL_NAME}/{HADITH_INDEX_VERSION}",
-        (HADITH[0],),
-        ["DELETE FROM meta WHERE key='hadith_total'"],
-    )
+    _rebuild_on_change(db, "hadith_index_version", HADITH_INDEX_VERSION, (HADITH[0],), "DELETE FROM meta WHERE key='hadith_total'")
     target = db.execute("SELECT value FROM meta WHERE key='hadith_total'").fetchone()
     count = db.execute(f"SELECT COUNT(*) FROM {HADITH[0]}").fetchone()[0]
     if target and count >= int(target[0]):
@@ -328,12 +292,9 @@ def _index_hadith(state, stop, build=True):
 
     def persist(i, j):
         batch = records[i:j]
-        db.executemany(
-            "INSERT INTO hadith_metadata (collection, hadith_number, text, reference) VALUES (?,?,?,?)",
-            [tuple(r[c] for c in HADITH_COLS) for r in batch],
-        )
+        db.executemany(f"INSERT INTO hadith_metadata ({','.join(HADITH_COLS)}) VALUES (?,?,?,?)", batch)
         first = db.execute("SELECT last_insert_rowid()").fetchone()[0] - len(batch) + 1
-        embeddings = _encode(state, ["passage: " + r["text"][:2000] for r in batch])
+        embeddings = _encode(state, ["passage: " + text[:2000] for _, _, text, _ in batch])
         db.executemany(f"INSERT INTO {HADITH[0]} (rowid, embedding) VALUES (?,?)", zip(range(first, first + len(batch)), embeddings))
 
     logger.info("Indexing Hadith (%d/%d)", count, total)
@@ -341,17 +302,14 @@ def _index_hadith(state, stop, build=True):
         state.hadith_ready = True
         logger.info("Hadith index complete (%d)", total)
 
-def _data_path(name):
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", name)
-
 @cache
 def _data_file(name):
-    with open(_data_path(name), encoding="utf-8") as f:
+    with open(os.path.join(HERE, "data", name), encoding="utf-8") as f:
         return json.load(f)
 
 @cache
 def _simple_text():
-    with open(_data_path("quran-simple-clean.txt"), encoding="utf-8") as f:
+    with open(os.path.join(HERE, "data", "quran-simple-clean.txt"), encoding="utf-8") as f:
         return {f"{s}:{a}": text for s, a, text in (line.rstrip("\n").split("|") for line in f if line[0].isdigit())}
 
 def _index_all(state, stop):
@@ -399,21 +357,17 @@ async def lifespan(app: FastAPI):
         return np.asarray(model.encode("query: " + text), dtype=np.float32)
 
     s = app.state
-    s.model = model
-    s.db = db
-    s.df_verses = df
-    s.embed = embed
-    s.quran_ready = False
-    s.hadith_ready = False
+    s.model, s.db, s.df_verses, s.embed = model, db, df, embed
+    s.quran_ready = s.hadith_ready = False
     s.index_progress = "Starting"
     s.cache = {}
     s.cache_lock = threading.Lock()
 
-    def _warm_and_index(state, ev):
-        _index_all(state, ev)
+    def warm_and_index():
+        _index_all(s, stop)
         try:
             for q in ("نور", "light"):
-                _vec_search(state.db, _quran(q), state.embed(q), 1)
+                _vec_search(db, _quran(q), embed(q), 1)
         except Exception:
             logger.exception("search warm-up failed")
 
@@ -421,7 +375,7 @@ async def lifespan(app: FastAPI):
     _index_quran(s, stop, build=False)
     _index_hadith(s, stop, build=False)
     indexed = s.quran_ready and s.hadith_ready
-    thread = threading.Thread(target=_warm_and_index, args=(s, stop), daemon=True)
+    thread = threading.Thread(target=warm_and_index, daemon=True)
     thread.start()
     if indexed:
         thread.join()
@@ -440,9 +394,7 @@ def _indexing(s):
 
 def _format_context(verses, hadith):
     lines = [f"[{v['surah']}:{v['ayah']}] {v['translation']}" for v in verses]
-    lines += [
-        f"[{h['collection']} {h['hadith_number']}] {h['text'][:600]}" for h in hadith
-    ]
+    lines += [f"[{h['collection']} {h['hadith_number']}] {h['text'][:600]}" for h in hadith]
     return "\n".join(lines)
 
 def _fetch_json(req, pick, service, timeout):
@@ -458,9 +410,9 @@ RENDERING = anyio.CapacityLimiter(1)
 
 def _limited(limiter):
     def wrap(fn):
-        @functools.wraps(fn)
+        @wraps(fn)
         async def run(*args, **kwargs):
-            return await anyio.to_thread.run_sync(functools.partial(fn, *args, **kwargs), limiter=limiter)
+            return await anyio.to_thread.run_sync(partial(fn, *args, **kwargs), limiter=limiter)
 
         return run
 
@@ -485,15 +437,13 @@ def _aigw_chat(system, question, context):
 
 def _stt(audio, filename, content_type):
     boundary = "----noortranscribe"
-    body = (
-        f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{STT_MODEL}\r\n'.encode()
-        + f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n'.encode()
-        + audio
-        + f"\r\n--{boundary}--\r\n".encode()
+    head = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{STT_MODEL}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n'
     )
     req = urllib.request.Request(
         f"{STT_URL}/v1/audio/transcriptions",
-        data=body,
+        data=head.encode() + audio + f"\r\n--{boundary}--\r\n".encode(),
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
     )
     return _fetch_json(req, lambda d: d["text"].strip(), "Transcription", 60)
@@ -525,9 +475,7 @@ def _verse_by_ref(state, q):
     surah, ayah = int(ref.group(1)), int(ref.group(2))
     df = state.df_verses
     row = df[(df[COL_SURAH] == surah) & (df[COL_AYAH] == ayah)]
-    if row.empty:
-        return None
-    return _verse_records(row)[0]
+    return None if row.empty else _verse_records(row)[0]
 
 def _hadith_by_ref(state, q):
     ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
@@ -571,7 +519,7 @@ def preview(request: Request, quran: str = "", hadith: str = ""):
 def _card_compiler():
     import typst
 
-    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview")
+    folder = os.path.join(HERE, "preview")
     return typst.Compiler(os.path.join(folder, "card.typ"), font_paths=[os.path.join(folder, "fonts")], ignore_system_fonts=True)
 
 @lru_cache(maxsize=32)
@@ -585,9 +533,7 @@ def _card(title, arabic, english, shape, theme):
 def _picture(shared, shape, theme):
     if not shared:
         raise HTTPException(status_code=404, detail="Not found")
-    return Response(
-        _card(*shared, shape, theme), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"}
-    )
+    return Response(_card(*shared, shape, theme), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 @app.get("/api/preview.png", dependencies=_rate_limit(60))
 @_limited(RENDERING)
@@ -645,10 +591,9 @@ def refs(request: Request, ref: list[str] = Query(max_length=500)):
 
 TAFSIR_ID = 169
 TAFSIR_IN_PROMPT = 1400
-_QURAN_UA = "noor/1.0 (+https://noor.pyxis3.ai)"
 
 def _quran_api(path, pick):
-    req = urllib.request.Request(f"https://api.quran.com/api/v4/{path}", headers={"User-Agent": _QURAN_UA})
+    req = urllib.request.Request(f"https://api.quran.com/api/v4/{path}", headers={"User-Agent": "noor/1.0 (+https://noor.pyxis3.ai)"})
     return _fetch_json(req, pick, "Quran.com", 10)
 
 def _strip_html(text):
@@ -664,7 +609,10 @@ def _verse_key(surah, ayah):
 def _tafsir(verse_key):
     return _quran_api(f"tafsirs/{TAFSIR_ID}/by_ayah/{verse_key}", lambda d: _strip_html(d["tafsir"]["text"]))
 
-def _qa(s, query):
+@app.post("/api/qa", dependencies=_rate_limit(20))
+@_limited(OUTBOUND)
+def qa(query: QAQuery, request: Request):
+    s = request.app.state
     if not s.quran_ready:
         return _indexing(s)
     q = query.question.strip()
@@ -686,11 +634,6 @@ def _qa(s, query):
     answer = _aigw_chat(REFLECT_SYSTEM if query.reflect else QA_SYSTEM, q, context)
     return {"answer": answer, "citations": verses + hadith, "online": online}
 
-@app.post("/api/qa", dependencies=_rate_limit(20))
-@_limited(OUTBOUND)
-def qa(query: QAQuery, request: Request):
-    return _qa(request.app.state, query)
-
 @app.post("/api/transcribe", dependencies=_rate_limit(15))
 @_limited(OUTBOUND)
 def transcribe(query: TranscribeQuery):
@@ -706,10 +649,8 @@ def count_word(query: CountQuery, request: Request):
     word = _plain(query.word).strip()
     if not word:
         raise HTTPException(status_code=400, detail="Word cannot be empty")
-    column, pattern = (
-        (COL_PLAIN, re.escape(word)) if _ARABIC.search(word) else (COL_EN, rf"\b{re.escape(word)}\b")
-    )
-    counts = df[column].str.count(pattern, flags=re.IGNORECASE)
+    column, edge = (COL_PLAIN, "") if _ARABIC.search(word) else (COL_EN, r"\b")
+    counts = df[column].str.count(f"{edge}{re.escape(word)}{edge}", flags=re.IGNORECASE)
     mask = counts > 0
     return {
         "word": query.word.strip(),
@@ -736,11 +677,7 @@ def related(surah: int, ayah: int, request: Request, limit: int = Query(6, ge=1,
 def _words(verse_key):
     return _quran_api(
         f"verses/by_key/{verse_key}?words=true&word_fields=text_uthmani,char_type_name",
-        lambda d: [
-            {"ar": w["text_uthmani"], "en": w["translation"]["text"]}
-            for w in d["verse"]["words"]
-            if w["char_type_name"] == "word"
-        ],
+        lambda d: [{"ar": w["text_uthmani"], "en": w["translation"]["text"]} for w in d["verse"]["words"] if w["char_type_name"] == "word"],
     )
 
 @app.get("/api/words/{surah}/{ayah}", dependencies=_rate_limit(40))
@@ -775,10 +712,7 @@ TRANSLATIONS = {20: "Saheeh International", 19: "Pickthall", 22: "Yusuf Ali", 85
 def _translations(verse_key):
     return _quran_api(
         f"verses/by_key/{verse_key}?translations={','.join(map(str, TRANSLATIONS))}",
-        lambda d: [
-            {"name": TRANSLATIONS[t["resource_id"]], "text": _strip_html(t["text"])}
-            for t in d["verse"]["translations"]
-        ],
+        lambda d: [{"name": TRANSLATIONS[t["resource_id"]], "text": _strip_html(t["text"])} for t in d["verse"]["translations"]],
     )
 
 @app.get("/api/translations/{surah}/{ayah}", dependencies=_rate_limit(40))
@@ -838,13 +772,9 @@ def _analytics(s):
     from wordcloud import WordCloud
 
     df = s.df_verses
-    image = (
-        WordCloud(width=800, height=400, background_color="white", colormap="viridis", max_words=100)
-        .generate(" ".join(df[COL_EN]))
-        .to_image()
-    )
+    cloud = WordCloud(width=800, height=400, background_color="white", colormap="viridis", max_words=100)
     buf = io.BytesIO()
-    image.save(buf, format="PNG")
+    cloud.generate(" ".join(df[COL_EN])).to_image().save(buf, format="PNG")
     return {
         "unique_words": len(set(" ".join(df[COL_PLAIN]).split())),
         "themes": {theme: int(df[COL_EN].str.contains(rf"\b(?:{'|'.join(words)})", case=False).sum()) for theme, words in THEMES.items()},

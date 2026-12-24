@@ -221,10 +221,10 @@
         <div
           role="alert"
           class="flex items-center gap-2.5 p-3.5 rounded-xl border text-sm"
-          :class="isIndexingError?'border-gold/30 bg-gold/10 text-ink-2':'border-danger/30 bg-danger/10 text-danger'"
+          :class="error==='indexing'?'border-gold/30 bg-gold/10 text-ink-2':'border-danger/30 bg-danger/10 text-danger'"
           v-if="error"
         >
-          <span :class="spinner" v-if="isIndexingError"></span>
+          <span :class="spinner" v-if="error==='indexing'"></span>
           <span>{{tr[error]||tr.requestFailed}}<template v-if="errorDetail"> ({{errorDetail}})</template></span>
         </div>
 
@@ -233,7 +233,7 @@
             <div class="rounded-2xl border border-gold/30 bg-gold/10 p-5" v-if="qaAnswer.answer">
               <div class="text-2xs tracking-widest uppercase text-gold font-semibold mb-2.5">
                 {{tr.answer}}{{tr.sep}}{{tr.groundedIn}} {{fmt(qaAnswer.citations?.length||0)}} {{noun('sources',qaAnswer.citations?.length||0)}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
-                  >+ {{tr.tafsirIbnKathir}} ({{qaAnswer.online.via}})</span
+                  >+ {{tr.tafsirIbnKathir}}</span
                 >
               </div>
               <div class="text-ink leading-relaxed" v-html="mdLite(qaAnswer.answer)"></div>
@@ -274,30 +274,28 @@
             </div>
           </template>
 
-          <template v-else-if="mode==='analytics'">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" v-if="analytics">
+          <template v-else-if="mode==='analytics' && analytics">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div class="rounded-2xl border border-line bg-surface p-4 text-center" v-for="t in analyticsTiles" :key="t.label">
                 <div class="font-display text-3xl font-bold text-gold">{{fmt(t.value)}}</div>
                 <div class="text-xs text-ink-3 mt-1">{{tr[t.label]}}</div>
               </div>
             </div>
-            <template v-if="analytics">
-              <h3 class="font-display text-xl font-semibold text-ink mt-2">{{tr.themeDist}}</h3>
-              <div class="flex flex-col gap-1">
-                <button
-                  class="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-surface-2 transition-colors"
-                  v-for="(val,theme) in analytics.themes"
-                  :key="theme"
-                  @click="go('search',{query:tr.themeNames[theme]||theme})"
-                >
-                  <span class="w-28 text-xs text-ink-2 text-start shrink-0">{{tr.themeNames[theme]||theme}}</span>
-                  <span class="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden"><span class="block h-full rounded-full bg-gold" :style="{width:distPct(val)+'%'}"></span></span>
-                  <span class="text-xs text-ink-3 w-10 text-end">{{fmt(val)}}</span>
-                </button>
-              </div>
-              <h3 class="font-display text-xl font-semibold text-ink mt-2 mb-3">{{tr.wordCloud}}</h3>
-              <img :src="analytics.wordcloud" class="w-full rounded-2xl border border-line" :alt="tr.wordCloud" />
-            </template>
+            <h3 class="font-display text-xl font-semibold text-ink mt-2">{{tr.themeDist}}</h3>
+            <div class="flex flex-col gap-1">
+              <button
+                class="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-surface-2 transition-colors"
+                v-for="(val,theme) in analytics.themes"
+                :key="theme"
+                @click="go('search',{query:tr.themeNames[theme]||theme})"
+              >
+                <span class="w-28 text-xs text-ink-2 text-start shrink-0">{{tr.themeNames[theme]||theme}}</span>
+                <span class="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden"><span class="block h-full rounded-full bg-gold" :style="{width:distPct(val)+'%'}"></span></span>
+                <span class="text-xs text-ink-3 w-10 text-end">{{fmt(val)}}</span>
+              </button>
+            </div>
+            <h3 class="font-display text-xl font-semibold text-ink mt-2 mb-3">{{tr.wordCloud}}</h3>
+            <img :src="analytics.wordcloud" class="w-full rounded-2xl border border-line" :alt="tr.wordCloud" />
           </template>
 
           <template v-else-if="mode==='browse'">
@@ -324,8 +322,7 @@
                   <div class="h-2 rounded-full bg-surface-2 overflow-hidden mt-3">
                     <div class="h-full rounded-full bg-gold transition-all" :style="{width:(wirdAt/wirdStarts.length*100)+'%'}"></div>
                   </div>
-                  <div class="text-sm text-ink-2 mt-3" v-if="wirdDone">{{tr.wirdDoneToday}}</div>
-                  <div class="text-sm text-ink-2 mt-3" v-else-if="wirdResume">{{tr.continueFrom}} {{verseLabel(wirdResume)}}</div>
+                  <div class="text-sm text-ink-2 mt-3" v-if="wirdDone||wirdResume">{{wirdDone?tr.wirdDoneToday:tr.continueFrom+' '+verseLabel(wirdResume)}}</div>
                   <div class="flex gap-2 mt-4 flex-wrap">
                     <button class="px-4 py-2 rounded-lg bg-gold text-bg text-xs font-semibold hover:opacity-90 transition-opacity" @click="openWird">{{wirdResume?tr.continue:tr.read}}</button>
                     <button :class="secondaryBtn" @click="completeWird">{{tr.markDone}}</button>
@@ -333,33 +330,19 @@
                 </div>
               </div>
               <seg-group class="w-fit mb-3.5" :items="[{id:'surah',label:tr.surahs},{id:'juz',label:tr.juz}]" v-model="browseTab"></seg-group>
-              <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5" v-if="browseTab==='surah'">
+              <div class="grid grid-cols-3 gap-2.5" :class="browseTab==='surah'?'sm:grid-cols-4':'sm:grid-cols-5'">
                 <button
                   type="button"
                   class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-start hover:border-gold/40 transition-colors"
-                  v-for="n in 114"
-                  :key="n"
-                  @click="openBrowse({kind:'surah',n})"
+                  v-for="n in browseTab==='surah'?114:30"
+                  :key="browseTab+n"
+                  @click="openBrowse({kind:browseTab,n})"
                 >
                   <span class="font-display text-lg font-bold text-gold">{{n}}</span>
                   <span class="min-w-0">
-                    <span class="block text-xs text-ink-2 truncate">{{surahName(n)||tr.surah}}</span>
-                    <span class="block text-2xs text-ink-3" v-if="chapters[n]">{{fmt(chapters[n].verses)}} {{noun('verses',chapters[n].verses)}}</span>
-                  </span>
-                </button>
-              </div>
-              <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5" v-else>
-                <button
-                  type="button"
-                  class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-start hover:border-gold/40 transition-colors"
-                  v-for="n in 30"
-                  :key="'j'+n"
-                  @click="openBrowse({kind:'juz',n})"
-                >
-                  <span class="font-display text-lg font-bold text-gold">{{n}}</span>
-                  <span class="min-w-0">
-                    <span class="block text-xs text-ink-2">{{tr.juz}}</span>
-                    <span class="block text-2xs text-ink-3 truncate" v-if="divisions.juz">{{verseLabel(divisions.juz[n-1])}}</span>
+                    <span class="block text-xs text-ink-2" :class="browseTab==='surah'&&'truncate'">{{browseTab==='surah'&&surahName(n)||tr[browseTab]}}</span>
+                    <span class="block text-2xs text-ink-3" v-if="browseTab==='surah'&&chapters[n]">{{fmt(chapters[n].verses)}} {{noun('verses',chapters[n].verses)}}</span>
+                    <span class="block text-2xs text-ink-3 truncate" v-else-if="browseTab==='juz'&&divisions.juz">{{verseLabel(divisions.juz[n-1])}}</span>
                   </span>
                 </button>
               </div>
@@ -447,7 +430,7 @@
       </div>
     </div>
     <script>
-      const { createApp, ref, computed, watch, onMounted, onUnmounted, nextTick, provide, inject } = Vue;
+      const { createApp, ref, computed, watch, onMounted, nextTick, provide, inject } = Vue;
 
       const QURAN_MARKS = /^[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]+$/;
       const ICONS = {
@@ -583,8 +566,8 @@
           const chapters = ref({});
           const divisions = ref({});
           let meta = null;
-          function loadMeta() {
-            meta ??= get(`${API}/chapters`).then(
+          const loadMeta = () =>
+            (meta ??= get(`${API}/chapters`).then(
               (d) => {
                 chapters.value = Object.fromEntries(d.chapters.map((c) => [c.id, c]));
                 divisions.value = d.divisions;
@@ -593,13 +576,8 @@
                 meta = null;
                 throw e;
               },
-            );
-            return meta;
-          }
-          function surahName(n) {
-            const c = chapters.value[n];
-            return c ? (ar.value ? c.ar : c.en) : "";
-          }
+            ));
+          const surahName = (n) => chapters.value[n]?.[lang.value] || "";
           const onlineSearch = ref(false);
           const showBookmarks = ref(false);
           function persisted(key, fallback, parse) {
@@ -621,135 +599,33 @@
           watch(lang, applyLang);
           const ar = computed(() => lang.value === "ar");
           const STR = {
-            en: {
-              tagline: "Semantic search, Qur’an & Hadith",
-              verses: { one: "verse", other: "verses" },
-              hadith: { one: "hadith", other: "hadith" },
-              times: { one: "time", other: "times" },
-              search: "Search",
-              removeBookmark: "Remove bookmark",
-              filterSurah: "Filter by surah",
-              relevance: "Relevance",
-              sep: ", ",
-              onlineTafsir: "Also search Tafsir Ibn Kathir online (Quran.com)",
-              tafsirIbnKathir: "Tafsir Ibn Kathir",
-              footer: "نُور, “light”: meaning over keywords",
-              countSource: "Word counts use the Qur’an text of",
-              tanzil: "Tanzil",
-              currentPortion: "Current portion",
-              themeNames: {},
-              bookmarks: "Bookmarks",
-              noBookmarks: "No bookmarks yet. Save a verse or hadith to keep it here.",
-              reflection: "Your reflection…",
-              allSurahs: "All Surahs",
-              surah: "Surah",
-              results: { one: "result", other: "results" },
-              tryLabel: "Try",
-              dailyVerse: "Verse of the day",
-              dailyPortion: "Daily portion",
-              dailyAmount: "How much each day",
-              hizb: "Hizb",
-              quarter: "Quarter",
-              manzil: "Manzil",
-              page: "Page",
-              pages: "Pages",
-              streak: "Days in a row",
-              khatms: "Full readings",
-              continueFrom: "Continue from",
-              continue: "Continue",
-              read: "Read",
-              markDone: "Mark as done",
-              wirdDoneToday: "Today’s portion is done. You can read ahead.",
-              wirdDone: "Today’s portion is done",
-              khatmDone: "You completed the whole Qur’an",
-              answer: "Answer",
-              groundedIn: "grounded in",
-              sources: { one: "source", other: "sources" },
-              sourcesH: "Sources",
-              appearsIn: "appears in",
-              theme: "Theme",
-              surahs: "Surahs",
-              versesC: "Verses",
-              avgSurah: "Avg / Surah",
-              uniqueWords: "Unique Words",
-              themeDist: "Theme Distribution",
-              wordCloud: "Word Cloud",
-              nothing: "Nothing found",
-              tryOther: "Try different words, or another mode.",
-              lightMode: "Light mode",
-              darkMode: "Dark mode",
-              voice: "Voice search",
-              stopRec: "Stop recording",
-              listen: "Listen",
-              words: "Words",
-              tafsir: "Tafsir",
-              translations: "Translations",
-              relatedH: "Related verses",
-              save: "Save",
-              share: "Share",
-              copyLink: "Copy link",
-              copyText: "Copy text",
-              copyImage: "Copy image",
-              saveImage: "Save image",
-              sendImage: "Send image",
-              email: "Email",
-              sms: "Text message",
-              moreApps: "More…",
-              study: "Study",
-              sourceQuran: "Qur’an",
-              sourceHadith: "Hadith",
-              explore: "Explore",
-              playAll: "Play all",
-              stop: "Stop",
-              pause: "Pause",
-              previous: "Previous",
-              next: "Next",
-              reciter: "Reciter",
-              repeat: "Repeat",
-              noRepeat: "No repeat",
-              juz: "Juz",
-              back: "Back",
-              switchLang: "العربية",
-              audioUnavailable: "Audio unavailable",
-              wordsUnavailable: "Word-by-word unavailable",
-              unavailable: "Unavailable",
-              tafsirUnavailable: "Tafsir unavailable",
-              translationsUnavailable: "Translations unavailable",
-              micUnavailable: "Microphone unavailable",
-              noSpeech: "No speech detected",
-              micDenied: "Microphone access denied",
-              bookmarkRemoved: "Bookmark removed",
-              bookmarked: "Bookmarked",
-              copyFailed: "Could not copy",
-              linkCopied: "Link copied",
-              copied: "Copied",
-              imageCopied: "Image copied",
-              shareFailed: "Could not share",
-              imageSaved: "Image saved",
-              imageFailed: "Could not create image",
-              indexing: "Building search index…",
-              ready: "Ready",
-              loadingIndex: "Loading",
-              tooMany: "Too many requests, wait a moment and try again",
-              requestFailed: "Something went wrong, please try again",
-            },
-            ar: {
-              tagline: "بحث دلالي، القرآن والحديث",
-              verses: { one: "آية", two: "آيتان", few: "آيات", many: "آية", other: "آية" },
-              hadith: { one: "حديث", two: "حديثان", few: "أحاديث", many: "حديثًا", other: "حديث" },
-              times: { one: "مرة", two: "مرتان", few: "مرات", many: "مرة", other: "مرة" },
-              search: "بحث",
-              removeBookmark: "إزالة من المحفوظات",
-              filterSurah: "تصفية حسب السورة",
-              relevance: "درجة الصلة",
-              sep: "، ",
-              onlineTafsir: "ابحث أيضًا في تفسير ابن كثير على الإنترنت (Quran.com)",
-              tafsirIbnKathir: "تفسير ابن كثير",
-              footer: "نُور: المعنى قبل الألفاظ",
-              countSource: "عدّ الكلمات وفق نص القرآن من مشروع",
-              tanzil: "تنزيل",
-              currentPortion: "الورد الحالي",
-              themeNames: {
+            tagline: ["Semantic search, Qur’an & Hadith", "بحث دلالي، القرآن والحديث"],
+            verses: [
+              { one: "verse", other: "verses" },
+              { one: "آية", two: "آيتان", few: "آيات", many: "آية", other: "آية" },
+            ],
+            hadith: [
+              { one: "hadith", other: "hadith" },
+              { one: "حديث", two: "حديثان", few: "أحاديث", many: "حديثًا", other: "حديث" },
+            ],
+            times: [
+              { one: "time", other: "times" },
+              { one: "مرة", two: "مرتان", few: "مرات", many: "مرة", other: "مرة" },
+            ],
+            search: ["Search", "بحث"],
+            removeBookmark: ["Remove bookmark", "إزالة من المحفوظات"],
+            filterSurah: ["Filter by surah", "تصفية حسب السورة"],
+            relevance: ["Relevance", "درجة الصلة"],
+            sep: [", ", "، "],
+            onlineTafsir: ["Also search Tafsir Ibn Kathir online (Quran.com)", "ابحث أيضًا في تفسير ابن كثير على الإنترنت (Quran.com)"],
+            tafsirIbnKathir: ["Tafsir Ibn Kathir", "تفسير ابن كثير"],
+            footer: ["نُور, “light”: meaning over keywords", "نُور: المعنى قبل الألفاظ"],
+            countSource: ["Word counts use the Qur’an text of", "عدّ الكلمات وفق نص القرآن من مشروع"],
+            tanzil: ["Tanzil", "تنزيل"],
+            currentPortion: ["Current portion", "الورد الحالي"],
+            themeNames: [
+              {},
+              {
                 "Faith & Belief": "الإيمان والعقيدة",
                 "Prayer & Worship": "الصلاة والعبادة",
                 "Charity & Kindness": "الصدقة والإحسان",
@@ -759,105 +635,110 @@
                 "Paradise & Hell": "الجنة والنار",
                 "Prophets & Messengers": "الأنبياء والرسل",
               },
-              bookmarks: "المحفوظات",
-              noBookmarks: "لا محفوظات بعد، احفظ آية أو حديثًا ليظهر هنا.",
-              reflection: "تأمّلك…",
-              allSurahs: "كل السور",
-              surah: "سورة",
-              results: { one: "نتيجة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
-              tryLabel: "جرّب",
-              dailyVerse: "آية اليوم",
-              dailyPortion: "الورد اليومي",
-              dailyAmount: "المقدار اليومي",
-              hizb: "حزب",
-              quarter: "ربع الحزب",
-              manzil: "منزل",
-              page: "صفحة",
-              pages: "صفحات",
-              streak: "أيام متتالية",
-              khatms: "ختمات",
-              continueFrom: "تابع من",
-              continue: "تابع",
-              read: "اقرأ",
-              markDone: "تمّت القراءة",
-              wirdDoneToday: "أتممت ورد اليوم، ويمكنك أن تقرأ ما بعده.",
-              wirdDone: "أتممت ورد اليوم",
-              khatmDone: "أتممت ختم القرآن كاملًا",
-              answer: "الإجابة",
-              groundedIn: "مستندة إلى",
-              sources: { one: "مصدر", two: "مصدران", few: "مصادر", many: "مصدرًا", other: "مصدر" },
-              sourcesH: "المصادر",
-              appearsIn: "وردت في",
-              theme: "موضوع",
-              surahs: "السور",
-              versesC: "الآيات",
-              avgSurah: "متوسط/سورة",
-              uniqueWords: "كلمات فريدة",
-              themeDist: "توزيع المواضيع",
-              wordCloud: "سحابة الكلمات",
-              nothing: "لا توجد نتائج",
-              tryOther: "جرّب كلمات أخرى أو وضعًا آخر.",
-              lightMode: "الوضع الفاتح",
-              darkMode: "الوضع الداكن",
-              voice: "بحث صوتي",
-              stopRec: "إيقاف التسجيل",
-              listen: "استمع",
-              words: "كلمة بكلمة",
-              tafsir: "تفسير",
-              translations: "ترجمات",
-              relatedH: "آيات ذات صلة",
-              save: "حفظ",
-              share: "مشاركة",
-              copyLink: "نسخ الرابط",
-              copyText: "نسخ النص",
-              copyImage: "نسخ الصورة",
-              saveImage: "حفظ الصورة",
-              sendImage: "إرسال الصورة",
-              email: "البريد الإلكتروني",
-              sms: "رسالة نصية",
-              moreApps: "المزيد…",
-              study: "دراسة",
-              sourceQuran: "القرآن",
-              sourceHadith: "الحديث",
-              explore: "استكشاف",
-              playAll: "تشغيل الكل",
-              stop: "إيقاف",
-              pause: "إيقاف مؤقت",
-              previous: "السابق",
-              next: "التالي",
-              reciter: "القارئ",
-              repeat: "تكرار",
-              noRepeat: "بدون تكرار",
-              juz: "جزء",
-              back: "رجوع",
-              switchLang: "English",
-              audioUnavailable: "الصوت غير متاح",
-              wordsUnavailable: "الترجمة كلمة بكلمة غير متاحة",
-              unavailable: "غير متاح",
-              tafsirUnavailable: "التفسير غير متاح",
-              translationsUnavailable: "الترجمات غير متاحة",
-              micUnavailable: "الميكروفون غير متاح",
-              noSpeech: "لم يُلتقط أي كلام",
-              micDenied: "تم رفض الوصول إلى الميكروفون",
-              bookmarkRemoved: "أُزيلت من المحفوظات",
-              bookmarked: "تمّ الحفظ",
-              copyFailed: "تعذّر النسخ",
-              linkCopied: "نُسخ الرابط",
-              copied: "نُسخ",
-              imageCopied: "نُسخت الصورة",
-              shareFailed: "تعذّرت المشاركة",
-              imageSaved: "حُفظت الصورة",
-              imageFailed: "تعذّر إنشاء الصورة",
-              indexing: "جارٍ بناء فهرس البحث…",
-              ready: "جاهز",
-              loadingIndex: "جارٍ التحميل",
-              tooMany: "طلبات كثيرة، انتظر قليلاً ثم أعد المحاولة",
-              requestFailed: "حدث خطأ، يرجى المحاولة مرة أخرى",
-            },
+            ],
+            bookmarks: ["Bookmarks", "المحفوظات"],
+            noBookmarks: ["No bookmarks yet. Save a verse or hadith to keep it here.", "لا محفوظات بعد، احفظ آية أو حديثًا ليظهر هنا."],
+            reflection: ["Your reflection…", "تأمّلك…"],
+            allSurahs: ["All Surahs", "كل السور"],
+            surah: ["Surah", "سورة"],
+            results: [
+              { one: "result", other: "results" },
+              { one: "نتيجة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
+            ],
+            tryLabel: ["Try", "جرّب"],
+            dailyVerse: ["Verse of the day", "آية اليوم"],
+            dailyPortion: ["Daily portion", "الورد اليومي"],
+            dailyAmount: ["How much each day", "المقدار اليومي"],
+            hizb: ["Hizb", "حزب"],
+            quarter: ["Quarter", "ربع الحزب"],
+            manzil: ["Manzil", "منزل"],
+            page: ["Page", "صفحة"],
+            pages: ["Pages", "صفحات"],
+            streak: ["Days in a row", "أيام متتالية"],
+            khatms: ["Full readings", "ختمات"],
+            continueFrom: ["Continue from", "تابع من"],
+            continue: ["Continue", "تابع"],
+            read: ["Read", "اقرأ"],
+            markDone: ["Mark as done", "تمّت القراءة"],
+            wirdDoneToday: ["Today’s portion is done. You can read ahead.", "أتممت ورد اليوم، ويمكنك أن تقرأ ما بعده."],
+            wirdDone: ["Today’s portion is done", "أتممت ورد اليوم"],
+            khatmDone: ["You completed the whole Qur’an", "أتممت ختم القرآن كاملًا"],
+            answer: ["Answer", "الإجابة"],
+            groundedIn: ["grounded in", "مستندة إلى"],
+            sources: [
+              { one: "source", other: "sources" },
+              { one: "مصدر", two: "مصدران", few: "مصادر", many: "مصدرًا", other: "مصدر" },
+            ],
+            sourcesH: ["Sources", "المصادر"],
+            appearsIn: ["appears in", "وردت في"],
+            theme: ["Theme", "موضوع"],
+            surahs: ["Surahs", "السور"],
+            versesC: ["Verses", "الآيات"],
+            avgSurah: ["Avg / Surah", "متوسط/سورة"],
+            uniqueWords: ["Unique Words", "كلمات فريدة"],
+            themeDist: ["Theme Distribution", "توزيع المواضيع"],
+            wordCloud: ["Word Cloud", "سحابة الكلمات"],
+            nothing: ["Nothing found", "لا توجد نتائج"],
+            tryOther: ["Try different words, or another mode.", "جرّب كلمات أخرى أو وضعًا آخر."],
+            lightMode: ["Light mode", "الوضع الفاتح"],
+            darkMode: ["Dark mode", "الوضع الداكن"],
+            voice: ["Voice search", "بحث صوتي"],
+            stopRec: ["Stop recording", "إيقاف التسجيل"],
+            listen: ["Listen", "استمع"],
+            words: ["Words", "كلمة بكلمة"],
+            tafsir: ["Tafsir", "تفسير"],
+            translations: ["Translations", "ترجمات"],
+            relatedH: ["Related verses", "آيات ذات صلة"],
+            save: ["Save", "حفظ"],
+            share: ["Share", "مشاركة"],
+            copyLink: ["Copy link", "نسخ الرابط"],
+            copyText: ["Copy text", "نسخ النص"],
+            copyImage: ["Copy image", "نسخ الصورة"],
+            saveImage: ["Save image", "حفظ الصورة"],
+            sendImage: ["Send image", "إرسال الصورة"],
+            email: ["Email", "البريد الإلكتروني"],
+            sms: ["Text message", "رسالة نصية"],
+            moreApps: ["More…", "المزيد…"],
+            study: ["Study", "دراسة"],
+            sourceQuran: ["Qur’an", "القرآن"],
+            sourceHadith: ["Hadith", "الحديث"],
+            explore: ["Explore", "استكشاف"],
+            playAll: ["Play all", "تشغيل الكل"],
+            stop: ["Stop", "إيقاف"],
+            pause: ["Pause", "إيقاف مؤقت"],
+            previous: ["Previous", "السابق"],
+            next: ["Next", "التالي"],
+            reciter: ["Reciter", "القارئ"],
+            repeat: ["Repeat", "تكرار"],
+            noRepeat: ["No repeat", "بدون تكرار"],
+            juz: ["Juz", "جزء"],
+            back: ["Back", "رجوع"],
+            switchLang: ["العربية", "English"],
+            audioUnavailable: ["Audio unavailable", "الصوت غير متاح"],
+            wordsUnavailable: ["Word-by-word unavailable", "الترجمة كلمة بكلمة غير متاحة"],
+            unavailable: ["Unavailable", "غير متاح"],
+            tafsirUnavailable: ["Tafsir unavailable", "التفسير غير متاح"],
+            translationsUnavailable: ["Translations unavailable", "الترجمات غير متاحة"],
+            micUnavailable: ["Microphone unavailable", "الميكروفون غير متاح"],
+            noSpeech: ["No speech detected", "لم يُلتقط أي كلام"],
+            micDenied: ["Microphone access denied", "تم رفض الوصول إلى الميكروفون"],
+            bookmarkRemoved: ["Bookmark removed", "أُزيلت من المحفوظات"],
+            bookmarked: ["Bookmarked", "تمّ الحفظ"],
+            copyFailed: ["Could not copy", "تعذّر النسخ"],
+            linkCopied: ["Link copied", "نُسخ الرابط"],
+            copied: ["Copied", "نُسخ"],
+            imageCopied: ["Image copied", "نُسخت الصورة"],
+            shareFailed: ["Could not share", "تعذّرت المشاركة"],
+            imageSaved: ["Image saved", "حُفظت الصورة"],
+            imageFailed: ["Could not create image", "تعذّر إنشاء الصورة"],
+            indexing: ["Building search index…", "جارٍ بناء فهرس البحث…"],
+            ready: ["Ready", "جاهز"],
+            loadingIndex: ["Loading", "جارٍ التحميل"],
+            tooMany: ["Too many requests, wait a moment and try again", "طلبات كثيرة، انتظر قليلاً ثم أعد المحاولة"],
+            requestFailed: ["Something went wrong, please try again", "حدث خطأ، يرجى المحاولة مرة أخرى"],
           };
-          const tr = computed(() => STR[lang.value]);
+          const tr = computed(() => Object.fromEntries(Object.entries(STR).map(([key, texts]) => [key, texts[ar.value ? 1 : 0]])));
 
-          const isIndexingError = computed(() => error.value === "indexing");
           const empty = computed(() => {
             if (mode.value === "themes") return !!themes.value && !Object.keys(themes.value).length;
             if (!searched.value || mode.value === "count") return false;
@@ -876,11 +757,10 @@
             { id: "themes", label: "Themes", labelAr: "المواضيع" },
             { id: "analytics", label: "Analytics", labelAr: "إحصاءات" },
           ];
-          const modes = [...intents, ...explores];
-          const modeById = Object.fromEntries(modes.map((m) => [m.id, m]));
+          const modeById = Object.fromEntries([...intents, ...explores].map((m) => [m.id, m]));
           const source = ref("quran");
           const exploring = computed(() => explores.some((e) => e.id === mode.value));
-          const currentMode = computed(() => modes.find((m) => m.id === mode.value) || modes[0]);
+          const currentMode = computed(() => modeById[mode.value]);
 
           const suggestions = [
             { label: "Mercy", labelAr: "الرحمة", q: "mercy" },
@@ -907,15 +787,9 @@
           ];
           const chips = computed(() => (mode.value === "reflect" ? moodChips : suggestions));
 
-          function isArabic(t) {
-            return t && /[؀-ۿ]/.test(t);
-          }
-          function pct(s) {
-            return s != null ? Math.round(s * 100) + "%" : "";
-          }
-          function fmt(n) {
-            return Number(n || 0).toLocaleString(`${lang.value}-u-nu-latn`);
-          }
+          const isArabic = (t) => t && /[؀-ۿ]/.test(t);
+          const pct = (s) => Math.round(s * 100) + "%";
+          const fmt = (n) => Number(n || 0).toLocaleString(`${lang.value}-u-nu-latn`);
           const pluralRules = computed(() => new Intl.PluralRules(lang.value));
           const noun = (key, n) => tr.value[key][pluralRules.value.select(n)] || tr.value[key].other;
           const seg = (on) => (on ? "bg-surface text-gold shadow-sm font-semibold" : "text-ink-3 font-medium hover:text-ink-2");
@@ -925,19 +799,15 @@
           const iconBtn = "relative w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors";
           const spinner = "w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0";
           const inlineSelect = "field-sizing-content max-w-full bg-transparent cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-gold/40";
-          function scoreClass(s) {
-            return s > 0.75 ? "bg-emerald/10 text-emerald" : s > 0.5 ? "bg-gold/10 text-gold" : "bg-surface-2 text-ink-3";
-          }
-          function mdLite(t) {
-            const e = String(t || "")
+          const scoreClass = (s) => (s > 0.75 ? "bg-emerald/10 text-emerald" : s > 0.5 ? "bg-gold/10 text-gold" : "bg-surface-2 text-ink-3");
+          const mdLite = (t) =>
+            t
               .replace(/&/g, "&amp;")
               .replace(/</g, "&lt;")
-              .replace(/>/g, "&gt;");
-            return e
+              .replace(/>/g, "&gt;")
               .replace(/^#{1,6}\s*(.+)$/gm, "<strong>$1</strong>")
               .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
               .replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-          }
           function distPct(val) {
             const max = Math.max(...Object.values(analytics.value.themes));
             return max ? Math.round((val / max) * 100) : 0;
@@ -1076,9 +946,7 @@
           audio.onpause = () => (paused.value = true);
           audio.onwaiting = () => (buffering.value = true);
           audio.onplaying = () => (buffering.value = false);
-          function togglePause() {
-            audio.paused ? startAudio() : audio.pause();
-          }
+          const togglePause = () => (audio.paused ? startAudio() : audio.pause());
           if ("mediaSession" in navigator) {
             watch([nowPlaying, chapters, reciter, lang], ([v]) => {
               navigator.mediaSession.metadata =
@@ -1280,9 +1148,7 @@
             go("search", { query: reference, source: from });
             history.replaceState(null, "", "/" + refQuery(from, reference));
           }
-          function refQuery(from, reference) {
-            return `?${from}=${from === "hadith" ? reference.toLowerCase().replace(" ", ":") : reference}`;
-          }
+          const refQuery = (from, reference) => `?${from}=${from === "hadith" ? reference.toLowerCase().replace(" ", ":") : reference}`;
           function clearResults() {
             results.value = [];
             qaAnswer.value = null;
@@ -1296,8 +1162,7 @@
             clearResults();
             pageRequest++;
             loading.value = false;
-            error.value = "";
-            errorDetail.value = "";
+            error.value = errorDetail.value = "";
             if (m.id === "themes") loadThemes();
             else if (m.id === "analytics") loadAnalytics();
             else if (m.id === "browse") browse.value = null;
@@ -1314,20 +1179,13 @@
           const named = (list) => list.map((m) => ({ id: m.id, label: ar.value ? m.labelAr : m.label }));
 
           const MAX_RECORDING_BYTES = 2_025_000;
-          let mediaRecorder = null,
-            audioChunks = [];
+          let mediaRecorder;
           async function toggleMic() {
-            if (recording.value) {
-              mediaRecorder && mediaRecorder.stop();
-              return;
-            }
-            if (!navigator.mediaDevices?.getUserMedia) {
-              showToast("micUnavailable");
-              return;
-            }
+            if (recording.value) return mediaRecorder.stop();
+            if (!navigator.mediaDevices?.getUserMedia) return showToast("micUnavailable");
             try {
               const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-              audioChunks = [];
+              const audioChunks = [];
               let recorded = 0;
               mediaRecorder = new MediaRecorder(stream);
               mediaRecorder.ondataavailable = (e) => {
@@ -1340,11 +1198,10 @@
                 stream.getTracks().forEach((t) => t.stop());
                 recording.value = false;
                 const type = mediaRecorder.mimeType.split(";")[0] || "audio/webm";
-                const blob = new Blob(audioChunks, { type });
                 const b64 = await new Promise((res) => {
                   const fr = new FileReader();
-                  fr.onload = () => res(String(fr.result).split(",")[1]);
-                  fr.readAsDataURL(blob);
+                  fr.onload = () => res(fr.result.split(",")[1]);
+                  fr.readAsDataURL(new Blob(audioChunks, { type }));
                 });
                 load(async () => {
                   const d = await post(`${API}/transcribe`, { audio: b64, content_type: type });
@@ -1357,7 +1214,7 @@
               };
               mediaRecorder.start(1000);
               recording.value = true;
-            } catch (e) {
+            } catch {
               showToast("micDenied");
             }
           }
@@ -1366,8 +1223,7 @@
           async function load(task) {
             const id = ++pageRequest;
             loading.value = true;
-            error.value = "";
-            errorDetail.value = "";
+            error.value = errorDetail.value = "";
             try {
               const apply = await task();
               if (id === pageRequest) apply();
@@ -1408,19 +1264,16 @@
             });
           }
 
-          function loadThemes() {
-            return load(async () => {
+          const loadThemes = () =>
+            load(async () => {
               const data = await get(`${API}/analytics/themes`);
-              return () => (themes.value = data.themes || {});
+              return () => (themes.value = data.themes);
             });
-          }
-
-          function loadAnalytics() {
-            return load(async () => {
+          const loadAnalytics = () =>
+            load(async () => {
               const [data] = await Promise.all([get(`${API}/analytics`), loadMeta()]);
               return () => (analytics.value = data);
             });
-          }
 
           const rangeUrl = (start, end) => `${API}/verses?start=${start}${end ? `&end=${end}` : ""}`;
 
@@ -1429,9 +1282,7 @@
             if (r.ok) return r.json();
             throw new Error(r.status === 429 ? "tooMany" : "requestFailed");
           }
-          function post(url, body) {
-            return get(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          }
+          const post = (url, body) => get(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
           const bookmarkRef = (r) => (r.surah ? verseKey(r) : r.reference);
           const bookmarkOf = (r) => bookmarks.value.find((b) => b.ref === bookmarkRef(r));
@@ -1457,15 +1308,9 @@
             if (found) bookmarkCards.value = { ...bookmarkCards.value, ...Object.fromEntries(missing.map((ref) => [ref, found[ref] || false])) };
           });
 
-          function refLabel(r) {
-            return r.surah ? verseLabel(verseKey(r)) : `${r.collection} #${r.hadith_number}`;
-          }
-          function shareQuery(r) {
-            return r.surah ? refQuery("quran", `${r.surah}:${r.ayah}`) : refQuery("hadith", r.reference);
-          }
-          function shareUrl(r) {
-            return `${location.origin}/${shareQuery(r)}`;
-          }
+          const refLabel = (r) => (r.surah ? verseLabel(verseKey(r)) : `${r.collection} #${r.hadith_number}`);
+          const shareQuery = (r) => refQuery(r.surah ? "quran" : "hadith", bookmarkRef(r));
+          const shareUrl = (r) => `${location.origin}/${shareQuery(r)}`;
           const pictureUrl = (r) => `${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${theme.value}`;
           const pictures = new Map();
           function picture(r) {
@@ -1487,23 +1332,17 @@
             }
             return pictures.get(url);
           }
-          function shareText(r) {
-            return [refLabel(r), r.text, r.translation].filter(Boolean).join("\n\n");
-          }
+          const shareText = (r) => [refLabel(r), r.text, r.translation].filter(Boolean).join("\n\n");
           async function toClipboard(write, done) {
             try {
               await write();
               showToast(done);
-            } catch (e) {
+            } catch {
               showToast("copyFailed");
             }
           }
-          function shareNative(r) {
-            share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
-          }
-          function share(data) {
-            navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("shareFailed"));
-          }
+          const share = (data) => navigator.share(data).catch((e) => e.name !== "AbortError" && showToast("shareFailed"));
+          const shareNative = (r) => share({ title: refLabel(r), text: shareText(r), url: shareUrl(r) });
           const sharesFiles = !!navigator.canShare?.({ files: [new File([], "noor.png", { type: "image/png" })] });
           const shareActions = [
             {
@@ -1572,7 +1411,7 @@
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 40000);
               showToast("imageSaved");
-            } catch (e) {
+            } catch {
               showToast("imageFailed");
             }
           }
@@ -1584,28 +1423,24 @@
             toastTimer = setTimeout(() => (toast.value = ""), 2000);
           }
 
-          function onKeydown(e) {
-            if ((e.ctrlKey || e.metaKey) && e.key === "k") {
-              e.preventDefault();
-              exploring.value ? go("search") : searchInput.value?.focus();
-            }
-          }
-
           async function loadStats() {
             stats.value = await get(`${API}/stats`).catch(() => stats.value);
             if (!stats.value?.quran_ready || !stats.value?.hadith_ready) setTimeout(loadStats, 5000);
           }
           onMounted(async () => {
-            document.addEventListener("keydown", onKeydown);
+            document.addEventListener("keydown", (e) => {
+              if (!(e.ctrlKey || e.metaKey) || e.key !== "k") return;
+              e.preventDefault();
+              exploring.value ? go("search") : searchInput.value?.focus();
+            });
             const [from, reference] = [...new URLSearchParams(location.search)].find(([k, v]) => v && ["quran", "hadith"].includes(k)) || [];
             if (from) openRef(from, reference);
             loadStats();
             loadMeta().catch(() => {});
             if (!from && matchMedia("(pointer: fine)").matches) nextTick(() => searchInput.value?.focus());
           });
-          onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 
-          provide("ctx", {
+          const ctx = {
             resumeIn,
             tr,
             ar,
@@ -1627,7 +1462,6 @@
             ghostBtn,
             spinner,
             ICONS,
-            openRef,
             openVerse,
             shareActions,
             shareApps,
@@ -1637,10 +1471,11 @@
             bookmarkOf,
             toggleBookmark,
             seg,
-            sectionLabel,
-          });
-
+          };
+          provide("ctx", ctx);
           return {
+            ...ctx,
+            sectionLabel,
             query,
             mode,
             intents,
@@ -1660,7 +1495,6 @@
             chips,
             searchInput,
             surahFilter,
-            surahName,
             dailyVerse,
             wird,
             WIRD_UNITS,
@@ -1668,7 +1502,6 @@
             wirdAt,
             wirdRange,
             portionName,
-            portionOf,
             verseLabel,
             inWird,
             wirdResume,
@@ -1679,7 +1512,6 @@
             completeWird,
             openWird,
             onlineSearch,
-            nowKey,
             showBookmarks,
             bookmarks,
             analytics,
@@ -1688,31 +1520,23 @@
             browseTitle,
             browseNext,
             openBrowse,
-            verseKey,
             chapters,
             divisions,
             go,
-            isIndexingError,
             errorDetail,
             empty,
             dark,
             toggleTheme,
             lang,
-            ar,
-            tr,
             toggleLang,
-            isArabic,
             fmt,
             noun,
-            seg,
             secondaryBtn,
             mdLite,
             distPct,
-            switchMode,
             toggleExplore,
             search,
             browseTab,
-            openRef,
             toggleMic,
             recording,
             browseVerses,
@@ -1727,18 +1551,12 @@
             nowPlaying,
             playAt,
             togglePause,
-            stopAudio,
             showPlaying,
             bookmarkCards,
             bookmarkList,
-            sectionLabel,
-            ghostBtn,
             iconBtn,
-            spinner,
             inlineSelect,
-            ICONS,
             named,
-            openVerse,
           };
         },
       })

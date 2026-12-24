@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tailwindcss -i src/app.css -o assets/app.css --minify",
+    "build": "tailwindcss -i src/app.css -o assets/app.css --minify && cp node_modules/vue/dist/vue.global.prod.js assets",
     "format": "prettier --write .",
     "lint": "prettier --check .",
     "prepare": "git config core.hooksPath .githooks || true"

@@ -140,6 +140,7 @@ QURAN_EN = ("quran_vec", "quran_metadata", "verse_id", QURAN_COLS)
 QURAN_AR = ("quran_ar_vec", "quran_metadata", "verse_id", QURAN_COLS)
 HADITH = ("hadith_vec", "hadith_metadata", "hadith_id", HADITH_COLS)
 QUOTE_WEIGHT = 4
+CANDIDATES = 100
 
 HADITH_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{}-{}.json"
 HADITH_COLLECTIONS = {"Bukhari": {"en": "Sahih Bukhari", "ar": "صحيح البخاري"}, "Muslim": {"en": "Sahih Muslim", "ar": "صحيح مسلم"}}
@@ -198,8 +199,9 @@ def _hybrid_search(s, q, limit, english, arabic, within=None):
         meaning_weight, ignored = 1, _STOPWORDS | _QUESTION_WORDS
     vec_table, meta_table, *_ = collection
     query_emb = s.embed(q)
-    worded = s.keywords[meta_table, in_arabic](_terms(q, ignored), limit, within)
-    distances = _nearest(s.db, vec_table, query_emb, limit, within)
+    pool = max(limit, CANDIDATES)
+    worded = s.keywords[meta_table, in_arabic](_terms(q, ignored), pool, within)
+    distances = _nearest(s.db, vec_table, query_emb, pool, within)
     scores = Counter()
     for ranking, weight in ((worded, 1), (distances, meaning_weight)):
         for rank, rowid in enumerate(ranking):

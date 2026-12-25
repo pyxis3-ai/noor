@@ -3,7 +3,7 @@
 Measures search quality against a small gold set plus a self-retrieval probe.
 
 ```sh
-NOOR_URL=https://app.noor.pyxis3.ai python3 eval/run.py   # or http://localhost:8000
+NOOR_URL=https://noor.pyxis3.ai python3 eval/run.py   # or http://localhost:8000
 ```
 
 - **curated** - known query → expected verse, in English (`gold.json`) and Arabic (`gold-ar.json`) (Recall@1/5/10, MRR)

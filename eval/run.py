@@ -4,7 +4,7 @@ import random
 import time
 import urllib.request
 
-BASE = os.environ.get("NOOR_URL", "https://app.noor.pyxis3.ai").rstrip("/")
+BASE = os.environ.get("NOOR_URL", "https://noor.pyxis3.ai").rstrip("/")
 HERE = os.path.dirname(__file__)
 
 def call(req):

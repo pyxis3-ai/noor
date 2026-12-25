@@ -90,6 +90,15 @@ _STOPWORDS = frozenset(
         "he him his she her they them their do does did not no will shall may can have has had from at so then than if upon but there what"
     )
 )
+_QUESTION = re.compile(
+    r"[?؟]\s*$|^\s*(?:what|who|how|why|when|where|which|is|are|was|were|do|does|did|can|should|ما|ماذا|لماذا|كيف|هل|متى|[أا]ين|من هو|من هي)\s", re.IGNORECASE
+)
+_QUESTION_WORDS = frozenset(
+    _WORD.findall(
+        "ماذا لماذا كيف هل متي اين يقول قال القران الاسلام حكم يجوز يوجد هذا هذه الذي التي كل "
+        "about say says said tell according how why when where should would could am any some quran qur islam muslim muslims allowed god"
+    )
+)
 _OPENING = re.compile(r"^\s*(?:(?:حديث|[أا]حاديث|[آا]ي[ةه]|[آا]يات)\s+(?:عن|في)|(?:hadiths?|ahadith|verses?|ayahs?|ayat)\s+(?:about|on))\s+(?=\S)", re.IGNORECASE)
 FUSION_K = 10
 
@@ -99,8 +108,8 @@ def _plain(text):
 def _stem(word):
     return _SUFFIXES.sub("", _PREFIXES.sub("", re.sub("(?<=...)ies$", "y", word)))
 
-def _terms(text):
-    return [_stem(w) for w in _WORD.findall(_plain(text).translate(_LETTERS).lower()) if w not in _STOPWORDS]
+def _terms(text, ignored=_STOPWORDS):
+    return [_stem(w) for w in _WORD.findall(_plain(text).translate(_LETTERS).lower()) if w not in ignored]
 
 def _keyword_index(ids, texts, k1=1.2, b=0.75):
     from sklearn.feature_extraction.text import CountVectorizer
@@ -114,8 +123,8 @@ def _keyword_index(ids, texts, k1=1.2, b=0.75):
     norms = k1 * (1 - b + b * lengths / lengths.mean())
     counts.data = np.repeat(idf, found_in) * counts.data * (k1 + 1) / (counts.data + norms[counts.indices])
 
-    def search(query, limit, within=None):
-        columns = [vectorizer.vocabulary_[t] for t in _terms(query) if t in vectorizer.vocabulary_]
+    def search(terms, limit, within=None):
+        columns = [vectorizer.vocabulary_[t] for t in terms if t in vectorizer.vocabulary_]
         if not columns:
             return []
         scores = np.asarray(counts[:, columns].sum(axis=1)).ravel()
@@ -184,9 +193,12 @@ def _hybrid_search(s, q, limit, english, arabic, within=None):
     q = _OPENING.sub("", q)
     in_arabic = bool(_ARABIC.search(q))
     collection, meaning_weight = (arabic, 0.2) if in_arabic else (english, 0.5)
+    ignored = _STOPWORDS
+    if _QUESTION.search(q):
+        meaning_weight, ignored = 1, _STOPWORDS | _QUESTION_WORDS
     vec_table, meta_table, *_ = collection
     query_emb = s.embed(q)
-    worded = s.keywords[meta_table, in_arabic](q, limit, within)
+    worded = s.keywords[meta_table, in_arabic](_terms(q, ignored), limit, within)
     distances = _nearest(s.db, vec_table, query_emb, limit, within)
     scores = Counter()
     for ranking, weight in ((worded, 1), (distances, meaning_weight)):

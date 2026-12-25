@@ -47,6 +47,8 @@ print(f"=== Noor retrieval eval @ {BASE} ===")
 for title, name, find in (
     ("Quran, English", "gold.json", search),
     ("Quran, Arabic", "gold-ar.json", search),
+    ("questions to the Quran, English", "gold-questions.json", search),
+    ("questions to the Quran, Arabic", "gold-questions-ar.json", search),
     ("hadith, English", "gold-hadith.json", search_hadith),
     ("hadith, Arabic", "gold-hadith-ar.json", search_hadith),
 ):

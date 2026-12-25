@@ -1,0 +1,22 @@
+[
+  {"q": "إنما الأعمال بالنيات", "expect": ["Bukhari 1", "Bukhari 54", "Bukhari 2529", "Bukhari 3898", "Bukhari 5070", "Bukhari 6689", "Bukhari 6953", "Muslim 4927"]},
+  {"q": "حقوق الجار", "expect": ["Bukhari 2566", "Bukhari 5185", "Bukhari 5186", "Bukhari 6014", "Bukhari 6015", "Bukhari 6016", "Bukhari 6017", "Bukhari 6018", "Bukhari 6019", "Bukhari 6136", "Bukhari 6475", "Muslim 173", "Muslim 174", "Muslim 175", "Muslim 176", "Muslim 6685", "Muslim 6687", "Muslim 6688"]},
+  {"q": "حب الخير للأخ", "expect": ["Bukhari 13", "Muslim 170", "Muslim 171"]},
+  {"q": "أركان الإسلام الخمسة", "expect": ["Bukhari 8", "Bukhari 4513", "Bukhari 4514", "Bukhari 4515", "Muslim 111", "Muslim 112", "Muslim 113"]},
+  {"q": "النهي عن الغضب", "expect": ["Bukhari 6114", "Bukhari 6116", "Muslim 6641", "Muslim 6643", "Muslim 6644"]},
+  {"q": "فضل تعلم القرآن وتعليمه", "expect": ["Bukhari 5027", "Bukhari 5028"]},
+  {"q": "بر الأم", "expect": ["Bukhari 5971", "Muslim 6500", "Muslim 6501", "Muslim 6503"]},
+  {"q": "الصدق والكذب", "expect": ["Bukhari 6094", "Muslim 6637", "Muslim 6638", "Muslim 6639"]},
+  {"q": "علامات المنافق", "expect": ["Bukhari 33", "Bukhari 34", "Bukhari 2682", "Bukhari 2749", "Bukhari 3178", "Bukhari 6095", "Muslim 210", "Muslim 211", "Muslim 212", "Muslim 213", "Muslim 235"]},
+  {"q": "إماطة الأذى عن الطريق", "expect": ["Bukhari 652", "Bukhari 653", "Bukhari 654", "Bukhari 2472", "Bukhari 2631", "Bukhari 2989", "Muslim 153", "Muslim 2335", "Muslim 4940", "Muslim 6669", "Muslim 6673", "Muslim 6674"]},
+  {"q": "الصوم جنة", "expect": ["Bukhari 1894", "Bukhari 1904", "Bukhari 7492", "Muslim 2705", "Muslim 2706"]},
+  {"q": "كن في الدنيا كأنك غريب", "expect": ["Bukhari 6416"]},
+  {"q": "الصحة والفراغ", "expect": ["Bukhari 6412"]},
+  {"q": "اليد العليا خير من اليد السفلى", "expect": ["Bukhari 1427", "Bukhari 1428", "Bukhari 1429", "Bukhari 1472", "Bukhari 2750", "Bukhari 3143", "Bukhari 5355", "Bukhari 6441", "Muslim 2385", "Muslim 2386", "Muslim 2387", "Muslim 2388", "Muslim 2400"]},
+  {"q": "الدين يسر", "expect": ["Bukhari 39"]},
+  {"q": "حفت الجنة بالمكاره", "expect": ["Bukhari 6487", "Muslim 7130"]},
+  {"q": "الوضوء يكفر الخطايا", "expect": ["Bukhari 159", "Bukhari 1934", "Bukhari 6433", "Muslim 538", "Muslim 539", "Muslim 544", "Muslim 577", "Muslim 578"]},
+  {"q": "كلمتان خفيفتان على اللسان", "expect": ["Bukhari 6406", "Bukhari 6682", "Bukhari 7563", "Muslim 6846"]},
+  {"q": "المرأة التي عذبت في هرة", "expect": ["Bukhari 2365", "Bukhari 3318", "Bukhari 3482", "Muslim 2100", "Muslim 2101", "Muslim 2102", "Muslim 5852", "Muslim 5855", "Muslim 6675", "Muslim 6677", "Muslim 6679", "Muslim 6981", "Muslim 6982", "Muslim 6983"]},
+  {"q": "سقي الكلب العطشان", "expect": ["Bukhari 173", "Bukhari 2363", "Bukhari 2466", "Bukhari 3321", "Bukhari 3467", "Bukhari 6009", "Muslim 5859", "Muslim 5861"]}
+]

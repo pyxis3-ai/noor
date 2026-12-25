@@ -515,7 +515,7 @@
       <div class="@container rounded-2xl border bg-surface px-4 py-3 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
         <div class="flex flex-wrap items-center gap-x-2 mb-1">
           <button type="button" class="text-sm font-semibold text-gold text-start hover:underline" v-if="key" @click="openVerse(key)"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{key}}</button>
-          <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{v.collection}}</span> #{{v.hadith_number}}</span>
+          <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{tr[v.collection]}}</span> #{{v.hadith_number}}</span>
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score" :title="tr.relevance" :aria-label="tr.relevance+' '+pct(v.score)">{{pct(v.score)}}</span>
           <div class="flex gap-1 ms-auto" v-if="key||v.collection">
             <button :class="ghostBtn()" v-if="key" @click="playAudio(v)" :title="playingVerse===key?tr.pause:tr.listen" :aria-label="playingVerse===key?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path :d="playingVerse===key?ICONS.pause:ICONS.play"/></svg></button>
@@ -525,8 +525,7 @@
           </div>
         </div>
         <div dir="rtl" :class="v.text&&v.translation&&'grid items-baseline gap-x-8 @3xl:grid-cols-2'">
-        <div class="font-ar pt-2 text-3xl leading-loose text-right text-ink" dir="rtl" lang="ar" v-if="v.text && isArabic(v.text)"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':key&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="key&&w.n&&playWord(v,w.n)">{{w.t}}</span>{{' '}}</template></div>
-        <div class="text-base leading-relaxed text-ink @4xl:columns-2 gap-8 orphans-3 widows-3" dir="ltr" lang="en" v-else-if="v.text">{{v.text}}</div>
+        <div class="font-ar pt-2 leading-loose text-right text-ink" :class="key?'text-3xl':'text-xl'" dir="rtl" lang="ar" v-if="v.text"><template v-for="(w,i) in words" :key="i"><span class="rounded-md scroll-my-28 transition-colors" :data-word="w.n" :class="w.n&&w.n===reciting?'bg-gold/20 ring-4 ring-gold/20 text-gold':key&&w.n?'cursor-pointer hover:bg-gold/10':''" @click="key&&w.n&&playWord(v,w.n)">{{w.t}}</span>{{' '}}</template></div>
         <div class="text-sm @3xl:text-base leading-relaxed text-ink-2" dir="ltr" lang="en" v-if="v.translation">{{v.translation}}</div>
         </div>
         <textarea v-if="bookmark" v-model="bookmark.note" :placeholder="tr.reflection" :aria-label="tr.reflection" rows="1" :dir="fieldDir(bookmark.note)" class="block w-full field-sizing-content mt-2 bg-surface-2 border border-line-2 rounded-lg px-3 py-2 font-ui text-xs leading-relaxed text-ink resize-y focus:border-gold/40"></textarea>
@@ -702,6 +701,8 @@
             words: ["Words", "كلمة بكلمة"],
             tafsir: ["Tafsir", "تفسير"],
             translations: ["Translations", "ترجمات"],
+            "Sahih Bukhari": ["Sahih Bukhari", "صحيح البخاري"],
+            "Sahih Muslim": ["Sahih Muslim", "صحيح مسلم"],
             relatedH: ["Related verses", "آيات ذات صلة"],
             save: ["Save", "حفظ"],
             share: ["Share", "مشاركة"],
@@ -1323,7 +1324,7 @@
             if (found) bookmarkCards.value = { ...bookmarkCards.value, ...Object.fromEntries(missing.map((ref) => [ref, found[ref] || false])) };
           });
 
-          const refLabel = (r) => (r.surah ? verseLabel(verseKey(r)) : `${r.collection} #${r.hadith_number}`);
+          const refLabel = (r) => (r.surah ? verseLabel(verseKey(r)) : `${tr.value[r.collection]} #${r.hadith_number}`);
           const shareQuery = (r) => refQuery(r.surah ? "quran" : "hadith", bookmarkRef(r));
           const shareUrl = (r) => `${location.origin}/${shareQuery(r)}`;
           const pictureUrl = (r) => `${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${theme.value}`;

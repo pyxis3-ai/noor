@@ -4,7 +4,6 @@ import http.client
 import io
 import json
 import logging
-import math
 import os
 import re
 import sqlite3
@@ -12,7 +11,7 @@ import textwrap
 import threading
 import time
 import urllib.request
-from collections import Counter, defaultdict
+from collections import Counter
 from contextlib import asynccontextmanager
 from functools import cache, lru_cache, partial, wraps
 from typing import Annotated, Literal
@@ -31,7 +30,7 @@ logger.setLevel(logging.INFO)
 MODEL_NAME = "intfloat/multilingual-e5-small"
 EMBED_DIM = 384
 QURAN_INDEX_VERSION = f"{MODEL_NAME}/4-english-and-arabic"
-HADITH_INDEX_VERSION = f"{MODEL_NAME}/2-without-empty"
+HADITH_INDEX_VERSION = f"{MODEL_NAME}/3-arabic-text"
 BATCH = 64
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,48 +79,61 @@ _ARABIC_MARKS = re.compile("[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed
 _ALEFS = str.maketrans("ٱأإآ", "اااا")
 _ARABIC = re.compile("[\u0600-\u06ff]")
 QUOTE_WORDS = 3
-_LETTERS = str.maketrans("ىةؤئ", "يهوي")
-_WORD = re.compile("[\u0621-\u064a]+")
+_LETTERS = str.maketrans("ىؤئ", "يوي")
+_WORD = re.compile("[\u0621-\u064a]+|[a-z]+")
 _PREFIXES = re.compile("^(?:[وف](?=.{3}))?(?:(?:لل|[بك]?ال)(?=.{2})|[بكل](?=.{3}))?")
-_SUFFIXES = re.compile("(?<=..)(?:ها|ان|ات|ون|ين|يه|ه|ي)$")
-_STOPWORDS = frozenset(["في", "من", "عن", "عند", "الي", "علي", "بين", "او", "ثم", "ان", "ما", "لا", "هو", "هي"])
-MEANING_WEIGHT = 0.2
+_SUFFIXES = re.compile("(?<=..)(?:ها|ان|ات|ون|ين|يه|ه|ي)$|(?<=...)(?:ingly|edly|ings|ing|ed|es|s|ly|e)$")
+_STOPWORDS = frozenset(
+    _WORD.findall(
+        "في من عن عند الي علي بين او ثم ان ما لا هو هي "
+        "a an the of in on to and or is are was were be been it its that this those these for with as by who which you your i me my we us our "
+        "he him his she her they them their do does did not no will shall may can have has had from at so then than if upon but there what"
+    )
+)
+_OPENING = re.compile(r"^\s*(?:(?:حديث|[أا]حاديث|[آا]ي[ةه]|[آا]يات)\s+(?:عن|في)|(?:hadiths?|ahadith|verses?|ayahs?|ayat)\s+(?:about|on))\s+(?=\S)", re.IGNORECASE)
 FUSION_K = 10
 
 def _plain(text):
     return _ARABIC_MARKS.sub("", text).translate(_ALEFS)
 
+def _stem(word):
+    return _SUFFIXES.sub("", _PREFIXES.sub("", re.sub("(?<=...)ies$", "y", word)))
+
 def _terms(text):
-    return [_SUFFIXES.sub("", _PREFIXES.sub("", w)) for w in _WORD.findall(_plain(text).translate(_LETTERS)) if w not in _STOPWORDS]
+    return [_stem(w) for w in _WORD.findall(_plain(text).translate(_LETTERS).lower()) if w not in _STOPWORDS]
 
-def _keyword_index(texts, k1=1.2, b=0.75):
-    docs = [Counter(_terms(t)) for t in texts]
-    lengths = [sum(d.values()) for d in docs]
-    mean = sum(lengths) / len(docs)
-    postings = defaultdict(list)
-    for i, doc in enumerate(docs):
-        for term, freq in doc.items():
-            postings[term].append((i, freq))
+def _keyword_index(ids, texts, k1=1.2, b=0.75):
+    from sklearn.feature_extraction.text import CountVectorizer
 
-    def search(query, limit):
-        scores = Counter()
-        for term in _terms(query):
-            hits = postings.get(term, ())
-            idf = math.log(1 + (len(docs) - len(hits) + 0.5) / (len(hits) + 0.5))
-            for i, freq in hits:
-                scores[i] += idf * freq * (k1 + 1) / (freq + k1 * (1 - b + b * lengths[i] / mean))
-        return [i for i, _ in scores.most_common(limit)]
+    vectorizer = CountVectorizer(analyzer=_terms, dtype=np.float32)
+    counts = vectorizer.fit_transform(texts).tocsc()
+    ids = np.asarray(ids)
+    lengths = np.asarray(counts.sum(axis=1)).ravel()
+    found_in = np.diff(counts.indptr)
+    idf = np.log(1 + (len(ids) - found_in + 0.5) / (found_in + 0.5))
+    norms = k1 * (1 - b + b * lengths / lengths.mean())
+    counts.data = np.repeat(idf, found_in) * counts.data * (k1 + 1) / (counts.data + norms[counts.indices])
+
+    def search(query, limit, within=None):
+        columns = [vectorizer.vocabulary_[t] for t in _terms(query) if t in vectorizer.vocabulary_]
+        if not columns:
+            return []
+        scores = np.asarray(counts[:, columns].sum(axis=1)).ravel()
+        if within is not None:
+            scores[~np.isin(ids, within)] = 0
+        return [int(ids[i]) for i in np.argsort(-scores, kind="stable")[:limit] if scores[i] > 0]
 
     return search
 
 QURAN_COLS = ("surah", "ayah", "text", "translation")
-HADITH_COLS = ("collection", "hadith_number", "text", "reference")
+HADITH_COLS = ("collection", "hadith_number", "text", "translation", "reference")
 QURAN_EN = ("quran_vec", "quran_metadata", "verse_id", QURAN_COLS)
 QURAN_AR = ("quran_ar_vec", "quran_metadata", "verse_id", QURAN_COLS)
 HADITH = ("hadith_vec", "hadith_metadata", "hadith_id", HADITH_COLS)
+QUOTE_WEIGHT = 4
 
-HADITH_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-{}.json"
-HADITH_COLLECTIONS = ("Bukhari", "Muslim")
+HADITH_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{}-{}.json"
+HADITH_COLLECTIONS = {"Bukhari": {"en": "Sahih Bukhari", "ar": "صحيح البخاري"}, "Muslim": {"en": "Sahih Muslim", "ar": "صحيح مسلم"}}
 
 THEMES = {
     "Faith & Belief": ["believe", "faith", "trust", "Allah", "Lord"],
@@ -153,23 +165,41 @@ REFLECT_SYSTEM = QA_SYSTEM + (
 def serialize_f32(vector):
     return np.asarray(vector, dtype=np.float32).tobytes()
 
-def _quran(q):
-    return QURAN_AR if _ARABIC.search(q) else QURAN_EN
-
-def _vec_search(db, collection, query_emb, limit, surah=None, rowids=None):
-    vec_table, meta_table, id_col, columns = collection
-    within = f" AND rowid IN (SELECT {id_col} FROM {meta_table} WHERE surah=?)" if surah else ""
-    among = f" AND rowid IN ({','.join('?' * len(rowids))})" if rowids else ""
-    hits = db.execute(
-        f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{within}{among} ORDER BY distance",
-        [serialize_f32(query_emb), limit, *([surah] if surah else []), *(rowids or [])],
-    ).fetchall()
-    rows = db.execute(
-        f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(hits))})",
-        [rowid for rowid, _ in hits],
+def _nearest(db, vec_table, query_emb, limit, among=None):
+    chosen = f" AND rowid IN ({','.join('?' * len(among))})" if among is not None else ""
+    return dict(
+        db.execute(
+            f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{chosen} ORDER BY distance",
+            [serialize_f32(query_emb), limit, *(among or [])],
+        ).fetchall()
     )
+
+def _records(db, collection, distances):
+    _, meta_table, id_col, columns = collection
+    rows = db.execute(f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(distances))})", [*distances])
     meta = {rowid: values for rowid, *values in rows}
-    return [dict(zip(columns, meta[rowid]), score=max(0.0, 1.0 - distance)) for rowid, distance in hits if rowid in meta]
+    return [dict(zip(columns, meta[rowid]), score=max(0.0, 1.0 - distance)) for rowid, distance in distances.items()]
+
+def _hybrid_search(s, q, limit, english, arabic, within=None):
+    q = _OPENING.sub("", q)
+    in_arabic = bool(_ARABIC.search(q))
+    collection, meaning_weight = (arabic, 0.2) if in_arabic else (english, 0.5)
+    vec_table, meta_table, *_ = collection
+    query_emb = s.embed(q)
+    worded = s.keywords[meta_table, in_arabic](q, limit, within)
+    distances = _nearest(s.db, vec_table, query_emb, limit, within)
+    scores = Counter()
+    for ranking, weight in ((worded, 1), (distances, meaning_weight)):
+        for rank, rowid in enumerate(ranking):
+            scores[rowid] += weight / (FUSION_K + rank + 1)
+    if worded:
+        distances |= dict(
+            s.db.execute(
+                f"SELECT rowid, vec_distance_cosine(embedding, ?) FROM {vec_table} WHERE rowid IN ({','.join('?' * len(worded))})",
+                [serialize_f32(query_emb), *worded],
+            )
+        )
+    return _records(s.db, collection, {rowid: distances[rowid] for rowid, _ in scores.most_common(limit)})
 
 class HadithQuery(BaseModel):
     query: str = Field(max_length=500)
@@ -208,7 +238,7 @@ def _create_vec(db, table):
 def _create_hadith_metadata(db):
     db.execute(
         "CREATE TABLE IF NOT EXISTS hadith_metadata "
-        "(hadith_id INTEGER PRIMARY KEY AUTOINCREMENT, collection TEXT, hadith_number TEXT, text TEXT, reference TEXT)"
+        "(hadith_id INTEGER PRIMARY KEY AUTOINCREMENT, collection TEXT, hadith_number TEXT, text TEXT, translation TEXT, reference TEXT)"
     )
 
 def _init_schema(db):
@@ -277,17 +307,17 @@ def _index_quran(state, stop, build=True):
         state.quran_ready = True
         logger.info("Quran index complete (%d)", total)
 
-def _hadith_records(name):
+def _hadith_texts(lang, name):
     return _fetch_json(
-        urllib.request.Request(HADITH_URL.format(name.lower())),
-        lambda d: [
-            (f"Sahih {name}", str(h["hadithnumber"]), text[:9900], f"{name} {h['hadithnumber']}")
-            for h in d["hadiths"]
-            if (text := h["text"].strip())
-        ],
+        urllib.request.Request(HADITH_URL.format(lang, name.lower())),
+        lambda d: {str(h["hadithnumber"]): text[:9900] for h in d["hadiths"] if (text := h["text"].strip())},
         "Hadith collection",
         30,
     )
+
+def _hadith_records(name):
+    arabic = _hadith_texts("ara", name)
+    return [(HADITH_COLLECTIONS[name]["en"], n, arabic[n], english, f"{name} {n}") for n, english in _hadith_texts("eng", name).items() if n in arabic]
 
 def _download_hadith(stop):
     delay = 10
@@ -298,13 +328,19 @@ def _download_hadith(stop):
             stop.wait(delay)
             delay = min(delay * 2, 1800)
 
+def _open_hadith(state):
+    ids, arabic, english = zip(*state.db.execute("SELECT hadith_id, text, translation FROM hadith_metadata"))
+    state.keywords[HADITH[1], True] = _keyword_index(ids, [t + t.partition('"')[2] * QUOTE_WEIGHT for t in arabic])
+    state.keywords[HADITH[1], False] = _keyword_index(ids, english)
+    state.hadith_ready = True
+
 def _index_hadith(state, stop, build=True):
     db = state.db
     _rebuild_on_change(db, "hadith_index_version", HADITH_INDEX_VERSION, (HADITH[0],), "DELETE FROM meta WHERE key='hadith_total'")
     target = db.execute("SELECT value FROM meta WHERE key='hadith_total'").fetchone()
     count = db.execute(f"SELECT COUNT(*) FROM {HADITH[0]}").fetchone()[0]
     if target and count >= int(target[0]):
-        state.hadith_ready = True
+        _open_hadith(state)
         return
     if not build:
         return
@@ -325,14 +361,14 @@ def _index_hadith(state, stop, build=True):
 
     def persist(i, j):
         batch = records[i:j]
-        db.executemany(f"INSERT INTO hadith_metadata ({','.join(HADITH_COLS)}) VALUES (?,?,?,?)", batch)
+        db.executemany(f"INSERT INTO hadith_metadata ({','.join(HADITH_COLS)}) VALUES (?,?,?,?,?)", batch)
         first = db.execute("SELECT last_insert_rowid()").fetchone()[0] - len(batch) + 1
-        embeddings = _encode(state, ["passage: " + text[:2000] for _, _, text, _ in batch])
+        embeddings = _encode(state, ["passage: " + english[:2000] for _, _, _, english, _ in batch])
         db.executemany(f"INSERT INTO {HADITH[0]} (rowid, embedding) VALUES (?,?)", zip(range(first, first + len(batch)), embeddings))
 
     logger.info("Indexing Hadith (%d/%d)", count, total)
     if _run_batches(state, stop, total, "Hadith", count, persist):
-        state.hadith_ready = True
+        _open_hadith(state)
         logger.info("Hadith index complete (%d)", total)
 
 @cache
@@ -390,7 +426,11 @@ async def lifespan(app: FastAPI):
         return np.asarray(model.encode("query: " + text), dtype=np.float32)
 
     s = app.state
-    s.model, s.db, s.df_verses, s.embed, s.keywords = model, db, df, embed, _keyword_index(df[COL_PLAIN])
+    s.model, s.db, s.df_verses, s.embed = model, db, df, embed
+    s.keywords = {
+        (QURAN_AR[1], True): _keyword_index(df.index, df[COL_PLAIN]),
+        (QURAN_EN[1], False): _keyword_index(df.index, df[COL_EN]),
+    }
     s.quran_ready = s.hadith_ready = False
     s.index_progress = "Starting"
     s.cache = {}
@@ -400,7 +440,7 @@ async def lifespan(app: FastAPI):
         _index_all(s, stop)
         try:
             for q in ("نور", "light"):
-                _vec_search(db, _quran(q), embed(q), 1)
+                _quran_search(s, q, 1)
         except Exception:
             logger.exception("search warm-up failed")
 
@@ -427,7 +467,7 @@ def _indexing(s):
 
 def _format_context(verses, hadith):
     lines = [f"[{v['surah']}:{v['ayah']}] {v['translation']}" for v in verses]
-    lines += [f"[{h['collection']} {h['hadith_number']}] {h['text'][:600]}" for h in hadith]
+    lines += [f"[{h['collection']} {h['hadith_number']}] {h['translation'][:600]}" for h in hadith]
     return "\n".join(lines)
 
 def _fetch_json(req, pick, service, timeout):
@@ -525,7 +565,7 @@ def _shared(state, quran, hadith, lang="en"):
         name = _data_file("chapters.json")[verse["surah"] - 1][lang]
         return f"{name} {verse['surah']}:{verse['ayah']}", verse["text"], verse["translation"]
     if found := _hadith_by_ref(state, hadith.strip()):
-        return f"{found['collection']} #{found['hadith_number']}", "", found["text"]
+        return f"{HADITH_COLLECTIONS[found['reference'].split()[0]][lang]} #{found['hadith_number']}", found["text"], found["translation"]
     return None
 
 @app.get("/api/preview", response_class=HTMLResponse)
@@ -586,33 +626,21 @@ def picture(
     """The same picture with the complete text, to copy, save or send."""
     return _picture(_shared(request.app.state, quran, hadith, lang), "full", theme)
 
-def _fused(rankings, weights):
-    scores = Counter()
-    for ranking, weight in zip(rankings, weights):
-        for rank, hit in enumerate(ranking):
-            scores[(hit["surah"], hit["ayah"])] += weight / (FUSION_K + rank + 1)
-    hits = {(h["surah"], h["ayah"]): h for ranking in rankings for h in ranking}
-    return [hits[key] for key, _ in scores.most_common()]
-
 def _quran_search(s, q, limit, surah=None):
-    query_emb = s.embed(q)
-    hits = _vec_search(s.db, _quran(q), query_emb, limit, surah)
-    if not _ARABIC.search(q):
-        return hits
     df = s.df_verses
-    rows = [i for i in s.keywords(q, 10 * limit) if not surah or df[COL_SURAH].iat[i] == surah][:limit]
-    scored = {(h["surah"], h["ayah"]): h for h in _vec_search(s.db, QURAN_AR, query_emb, len(rows), rowids=rows)} if rows else {}
-    keys = ((int(df[COL_SURAH].iat[i]), int(df[COL_AYAH].iat[i])) for i in rows)
-    found = _fused([[scored[k] for k in keys if k in scored], hits], [1, MEANING_WEIGHT])
-    if len(q.split()) >= QUOTE_WORDS:
-        quoted = df[COL_PLAIN].str.contains(_plain(q), regex=False)
-        if surah:
-            quoted &= df[COL_SURAH] == surah
-        found = [v | {"score": 1.0} for v in _verse_records(df[quoted].head(limit))] + found
+    within = df.index[df[COL_SURAH] == surah].tolist() if surah else None
+    found = _hybrid_search(s, q, limit, QURAN_EN, QURAN_AR, within)
+    if _ARABIC.search(q) and len(q.split()) >= QUOTE_WORDS:
+        verses = df.loc[within] if surah else df
+        quoted = verses[verses[COL_PLAIN].str.contains(_plain(q), regex=False)]
+        found = [v | {"score": 1.0} for v in _verse_records(quoted.head(limit))] + found
     unique = {}
     for v in found:
         unique.setdefault((v["surah"], v["ayah"]), v)
     return list(unique.values())[:limit]
+
+def _hadith_search(s, q, limit):
+    return _hybrid_search(s, q, limit, HADITH, HADITH)
 
 def _search(s, ready, query, find):
     if not ready:
@@ -629,7 +657,7 @@ def search_verses(query: SearchQuery, request: Request):
 def search_hadith(query: HadithQuery, request: Request):
     s = request.app.state
     return _search(
-        s, s.hadith_ready, query, lambda q: [h | {"score": 1.0}] if (h := _hadith_by_ref(s, q)) else _vec_search(s.db, HADITH, s.embed(q), query.limit)
+        s, s.hadith_ready, query, lambda q: [h | {"score": 1.0}] if (h := _hadith_by_ref(s, q)) else _hadith_search(s, q, query.limit)
     )
 
 @app.get("/api/refs", dependencies=_rate_limit(30))
@@ -668,7 +696,7 @@ def qa(query: QAQuery, request: Request):
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     verses = _quran_search(s, q, query.limit)
-    hadith = _vec_search(s.db, HADITH, s.embed(q), 3) if s.hadith_ready else []
+    hadith = _hadith_search(s, q, 3) if s.hadith_ready else []
     context = _format_context(verses, hadith)
     online = False
     if query.online:
@@ -719,7 +747,7 @@ def related(surah: int, ayah: int, request: Request, limit: Annotated[int, Query
         f"SELECT embedding FROM {QURAN_EN[0]} WHERE rowid=(SELECT verse_id FROM quran_metadata WHERE surah=? AND ayah=?)",
         [surah, ayah],
     ).fetchone()
-    hits = _vec_search(s.db, QURAN_EN, np.frombuffer(row[0], dtype=np.float32), limit + 1)
+    hits = _records(s.db, QURAN_EN, _nearest(s.db, QURAN_EN[0], np.frombuffer(row[0], dtype=np.float32), limit + 1))
     return {"results": [h for h in hits if (h["surah"], h["ayah"]) != (surah, ayah)][:limit]}
 
 @lru_cache(maxsize=1024)

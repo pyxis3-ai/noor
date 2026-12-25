@@ -1,10 +1,10 @@
 # Noor
 
-AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arabic + English) embeddings with sub-second response on a single-node deployment.
+Search the Quran and Hadith by meaning and by word, in Arabic or English. Multilingual embeddings with sub-second response on a single-node deployment.
 
 نُور - _"light"_ in Arabic.
 
-**Try it: [noor.pyxis3.ai](https://noor.pyxis3.ai)** - type a question in Arabic or English ("verses about patience in adversity", "حديث عن حقوق الجار") and get matches by meaning, not keyword.
+**Try it: [noor.pyxis3.ai](https://noor.pyxis3.ai)** - type a question in Arabic or English ("verses about patience in adversity", "حديث عن حقوق الجار") and get matches by meaning as well as by word.
 
 <p align="center">
   <img src="docs/screenshot-light.png" alt="Noor - search, light" width="49%">
@@ -17,7 +17,7 @@ AI-powered semantic search over the Quran and Hadith corpora. Multilingual (Arab
 
 ## What it does
 
-- **Semantic search** in either Arabic or English; returns top matches across the Quran + Sahih Bukhari & Sahih Muslim
+- **Search by meaning and by word** in either Arabic or English across the Quran + Sahih Bukhari & Sahih Muslim, each verse and hadith shown in both languages
 - **Reference lookup** - `2:255` opens the verse in its surah; `Bukhari 6018` finds the hadith
 - **Bookmarks** - saved verses and hadith, each with a private note, listed as full cards you can play straight through
 - **Sharing** - every verse and hadith has its own link (`/?quran=2:255`, `/?hadith=bukhari:6018`) whose preview in chat apps shows it as a picture, and can be copied as a link, text or image, saved as an image, or straight to WhatsApp, Telegram, Facebook, X, Threads, Bluesky, Reddit, LinkedIn, text message and email
@@ -53,7 +53,7 @@ For the frontend on http://localhost:3000, run nginx with `nginx.conf` after poi
 
 ## Architecture notes
 
-The encoder loads at startup; the corpus is indexed in a background thread so the API serves immediately and reports progress via `/api/health`. `sklearn` (clustering) and `wordcloud` are imported lazily inside the analytics endpoints that use them, keeping their import cost off the main request path.
+The encoder loads at startup; the corpus is indexed in a background thread so the API serves immediately and reports progress via `/api/health`. The keyword index is built in memory at startup. `wordcloud` and the clustering parts of `sklearn` are imported lazily inside the analytics endpoints that use them, keeping their import cost off the main request path.
 
 Indexing is idempotent: re-running skips already-indexed rows via a count-based resume, and changing the embedding model triggers a full rebuild. Storage paths are rooted at `NOOR_DATA_DIR`.
 
@@ -61,7 +61,7 @@ Q&A and voice are backed by two optional services, called server-side so no mode
 
 ## Why
 
-Modern Quran/Hadith study tools are mostly keyword search. I wanted a tool that answers _intent_ questions - _"verses about patience in adversity"_, _"hadith on neighbours' rights"_ - and surfaces matches by meaning, not surface form. Multilingual embeddings make this practical; `sqlite-vec` makes it deployable on a Raspberry Pi.
+Modern Quran/Hadith study tools are mostly keyword search. I wanted a tool that answers _intent_ questions - _"verses about patience in adversity"_, _"hadith on neighbours' rights"_ - and surfaces matches by meaning as well as by word: a keyword (BM25) ranking and an embedding ranking are merged, and [`eval/`](eval/README.md) measures the result. Multilingual embeddings make this practical; `sqlite-vec` makes it deployable on a Raspberry Pi.
 
 ## Contributing
 

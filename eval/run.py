@@ -24,10 +24,13 @@ def search(q, limit=10):
     d = post("/api/search", {"query": q, "limit": limit})
     return [f"{x['surah']}:{x['ayah']}" for x in d.get("results", [])]
 
-def score(cases):
+def search_hadith(q):
+    return [x["reference"] for x in post("/api/hadith/search", {"query": q, "limit": 10}).get("results", [])]
+
+def score(cases, find):
     r1 = r5 = r10 = mrr = 0
     for q, expect in cases:
-        got = search(q)
+        got = find(q)
         exp = set(expect)
         ranks = [i for i, g in enumerate(got) if g in exp]
         r1 += bool(got) and got[0] in exp
@@ -41,10 +44,15 @@ def score(cases):
     )
 
 print(f"=== Noor retrieval eval @ {BASE} ===")
-print("\n[curated: query -> expected verse, English then Arabic]")
-for name in ("gold.json", "gold-ar.json"):
+for title, name, find in (
+    ("Quran, English", "gold.json", search),
+    ("Quran, Arabic", "gold-ar.json", search),
+    ("hadith, English", "gold-hadith.json", search_hadith),
+    ("hadith, Arabic", "gold-hadith-ar.json", search_hadith),
+):
+    print(f"\n[{title}: query -> expected passage]")
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
-        score([(g["q"], g["expect"]) for g in json.load(f)])
+        score([(g["q"], g["expect"]) for g in json.load(f)], find)
 
 print("\n[self-retrieval: a verse's translation should retrieve itself]")
 pool = []

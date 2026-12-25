@@ -847,7 +847,7 @@ def _theme_clusters(s):
     from sklearn.feature_extraction.text import TfidfVectorizer
 
     stored = s.db.execute(f"SELECT embedding FROM {QURAN_EN[0]} ORDER BY rowid").fetchall()
-    labels = KMeans(n_clusters=15, random_state=42, n_init=10).fit_predict(np.frombuffer(b"".join(e for e, in stored), dtype=np.float32).reshape(-1, EMBED_DIM))
+    labels = KMeans(n_clusters=15, random_state=42).fit_predict(np.frombuffer(b"".join(e for e, in stored), dtype=np.float32).reshape(-1, EMBED_DIM))
     themes = {}
     for cid in np.unique(labels):
         members = s.df_verses[labels == cid]

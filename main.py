@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -11,9 +12,10 @@ import textwrap
 import threading
 import time
 import urllib.request
+from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from functools import cache, lru_cache, partial, wraps
-from typing import Literal
+from typing import Annotated, Literal
 
 import anyio
 import numpy as np
@@ -78,9 +80,39 @@ _ARABIC_MARKS = re.compile("[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed
 _ALEFS = str.maketrans("ٱأإآ", "اااا")
 _ARABIC = re.compile("[\u0600-\u06ff]")
 QUOTE_WORDS = 3
+_LETTERS = str.maketrans("ىةؤئ", "يهوي")
+_WORD = re.compile("[\u0621-\u064a]+")
+_PREFIXES = re.compile("^(?:[وف](?=.{3}))?(?:(?:لل|[بك]?ال)(?=.{2})|[بكل](?=.{3}))?")
+_SUFFIXES = re.compile("(?<=..)(?:ها|ان|ات|ون|ين|يه|ه|ي)$")
+_STOPWORDS = frozenset(["في", "من", "عن", "عند", "الي", "علي", "بين", "او", "ثم", "ان", "ما", "لا", "هو", "هي"])
+MEANING_WEIGHT = 0.2
+FUSION_K = 10
 
 def _plain(text):
     return _ARABIC_MARKS.sub("", text).translate(_ALEFS)
+
+def _terms(text):
+    return [_SUFFIXES.sub("", _PREFIXES.sub("", w)) for w in _WORD.findall(_plain(text).translate(_LETTERS)) if w not in _STOPWORDS]
+
+def _keyword_index(texts, k1=1.2, b=0.75):
+    docs = [Counter(_terms(t)) for t in texts]
+    lengths = [sum(d.values()) for d in docs]
+    mean = sum(lengths) / len(docs)
+    postings = defaultdict(list)
+    for i, doc in enumerate(docs):
+        for term, freq in doc.items():
+            postings[term].append((i, freq))
+
+    def search(query, limit):
+        scores = Counter()
+        for term in _terms(query):
+            hits = postings.get(term, ())
+            idf = math.log(1 + (len(docs) - len(hits) + 0.5) / (len(hits) + 0.5))
+            for i, freq in hits:
+                scores[i] += idf * freq * (k1 + 1) / (freq + k1 * (1 - b + b * lengths[i] / mean))
+        return [i for i, _ in scores.most_common(limit)]
+
+    return search
 
 QURAN_COLS = ("surah", "ayah", "text", "translation")
 HADITH_COLS = ("collection", "hadith_number", "text", "reference")
@@ -124,12 +156,13 @@ def serialize_f32(vector):
 def _quran(q):
     return QURAN_AR if _ARABIC.search(q) else QURAN_EN
 
-def _vec_search(db, collection, query_emb, limit, surah=None):
+def _vec_search(db, collection, query_emb, limit, surah=None, rowids=None):
     vec_table, meta_table, id_col, columns = collection
     within = f" AND rowid IN (SELECT {id_col} FROM {meta_table} WHERE surah=?)" if surah else ""
+    among = f" AND rowid IN ({','.join('?' * len(rowids))})" if rowids else ""
     hits = db.execute(
-        f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{within} ORDER BY distance",
-        [serialize_f32(query_emb), limit, *([surah] if surah else [])],
+        f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{within}{among} ORDER BY distance",
+        [serialize_f32(query_emb), limit, *([surah] if surah else []), *(rowids or [])],
     ).fetchall()
     rows = db.execute(
         f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(hits))})",
@@ -357,7 +390,7 @@ async def lifespan(app: FastAPI):
         return np.asarray(model.encode("query: " + text), dtype=np.float32)
 
     s = app.state
-    s.model, s.db, s.df_verses, s.embed = model, db, df, embed
+    s.model, s.db, s.df_verses, s.embed, s.keywords = model, db, df, embed, _keyword_index(df[COL_PLAIN])
     s.quran_ready = s.hadith_ready = False
     s.index_progress = "Starting"
     s.cache = {}
@@ -553,17 +586,33 @@ def picture(
     """The same picture with the complete text, to copy, save or send."""
     return _picture(_shared(request.app.state, quran, hadith, lang), "full", theme)
 
+def _fused(rankings, weights):
+    scores = Counter()
+    for ranking, weight in zip(rankings, weights):
+        for rank, hit in enumerate(ranking):
+            scores[(hit["surah"], hit["ayah"])] += weight / (FUSION_K + rank + 1)
+    hits = {(h["surah"], h["ayah"]): h for ranking in rankings for h in ranking}
+    return [hits[key] for key, _ in scores.most_common()]
+
 def _quran_search(s, q, limit, surah=None):
-    hits = _vec_search(s.db, _quran(q), s.embed(q), limit, surah)
-    if not _ARABIC.search(q) or len(q.split()) < QUOTE_WORDS:
+    query_emb = s.embed(q)
+    hits = _vec_search(s.db, _quran(q), query_emb, limit, surah)
+    if not _ARABIC.search(q):
         return hits
     df = s.df_verses
-    quoted = df[COL_PLAIN].str.contains(_plain(q), regex=False)
-    if surah:
-        quoted &= df[COL_SURAH] == surah
-    exact = [v | {"score": 1.0} for v in _verse_records(df[quoted].head(limit))]
-    found = {(v["surah"], v["ayah"]) for v in exact}
-    return (exact + [h for h in hits if (h["surah"], h["ayah"]) not in found])[:limit]
+    rows = [i for i in s.keywords(q, 10 * limit) if not surah or df[COL_SURAH].iat[i] == surah][:limit]
+    scored = {(h["surah"], h["ayah"]): h for h in _vec_search(s.db, QURAN_AR, query_emb, len(rows), rowids=rows)} if rows else {}
+    keys = ((int(df[COL_SURAH].iat[i]), int(df[COL_AYAH].iat[i])) for i in rows)
+    found = _fused([[scored[k] for k in keys if k in scored], hits], [1, MEANING_WEIGHT])
+    if len(q.split()) >= QUOTE_WORDS:
+        quoted = df[COL_PLAIN].str.contains(_plain(q), regex=False)
+        if surah:
+            quoted &= df[COL_SURAH] == surah
+        found = [v | {"score": 1.0} for v in _verse_records(df[quoted].head(limit))] + found
+    unique = {}
+    for v in found:
+        unique.setdefault((v["surah"], v["ayah"]), v)
+    return list(unique.values())[:limit]
 
 def _search(s, ready, query, find):
     if not ready:
@@ -584,7 +633,7 @@ def search_hadith(query: HadithQuery, request: Request):
     )
 
 @app.get("/api/refs", dependencies=_rate_limit(30))
-def refs(request: Request, ref: list[str] = Query(max_length=500)):
+def refs(request: Request, ref: Annotated[list[str], Query(max_length=500)]):
     """Verses and hadith by reference, such as 2:255 or Bukhari 1, in the order asked."""
     s = request.app.state
     return {"results": [found for r in ref if (found := _verse_by_ref(s, r) or _hadith_by_ref(s, r))]}
@@ -660,7 +709,7 @@ def count_word(query: CountQuery, request: Request):
     }
 
 @app.get("/api/related/{surah}/{ayah}", dependencies=_rate_limit(30))
-def related(surah: int, ayah: int, request: Request, limit: int = Query(6, ge=1, le=20)):
+def related(surah: int, ayah: int, request: Request, limit: Annotated[int, Query(ge=1, le=20)] = 6):
     """Verses semantically nearest to a given verse, using its own stored embedding."""
     _verse_key(surah, ayah)
     s = request.app.state
@@ -697,7 +746,7 @@ def _timings(recitation, surah):
 
 @app.get("/api/timings/{recitation}/{surah}", dependencies=_rate_limit(30))
 @_limited(OUTBOUND)
-def timings(response: Response, recitation: int = Path(ge=1, le=12), surah: int = Path(ge=1, le=114)):
+def timings(response: Response, recitation: Annotated[int, Path(ge=1, le=12)], surah: Annotated[int, Path(ge=1, le=114)]):
     response.headers["Cache-Control"] = "public, max-age=86400"
     return {"timings": _timings(recitation, surah)}
 
@@ -736,7 +785,7 @@ def _verse_order(key):
     return surah * 1000 + ayah
 
 @app.get("/api/verses", dependencies=_rate_limit(60))
-def verse_range(request: Request, start: str = Query(pattern=VERSE_KEY), end: str | None = Query(None, pattern=VERSE_KEY)):
+def verse_range(request: Request, start: Annotated[str, Query(pattern=VERSE_KEY)], end: Annotated[str | None, Query(pattern=VERSE_KEY)] = None):
     df = request.app.state.df_verses
     pos = df[COL_SURAH] * 1000 + df[COL_AYAH]
     within = pos >= _verse_order(start)

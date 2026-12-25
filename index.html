@@ -93,7 +93,7 @@
           <div v-if="bookmarks.length" class="flex flex-col gap-3">
             <template v-for="b in bookmarks" :key="b.ref">
               <verse-card v-if="bookmarkCards[b.ref]" :v="bookmarkCards[b.ref]"></verse-card>
-              <div v-else-if="bookmarkCards[b.ref]===false" class="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
+              <div v-else-if="bookmarkCards[b.ref]===false" class="tile flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
                 <bdi class="text-gold font-semibold">{{b.ref}}</bdi>
                 <button :class="secondaryBtn" @click="bookmarks=bookmarks.filter((x)=>x!==b)">{{tr.removeBookmark}}</button>
               </div>
@@ -234,7 +234,7 @@
         <div class="flex flex-col gap-3" v-if="!loading && !error">
           <template v-if="(mode==='qa'||mode==='reflect') && qaAnswer">
             <div class="grid items-start gap-3" :class="qaAnswer.answer&&qaAnswer.citations?.length&&'lg:grid-cols-[2fr_3fr]'">
-              <div class="rounded-2xl border border-gold/30 bg-gold/10 p-4 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" v-if="qaAnswer.answer">
+              <div class="tile rounded-2xl border border-gold/30 bg-gold/10 p-4 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" v-if="qaAnswer.answer">
                 <div class="text-2xs text-gold font-semibold mb-2">
                   {{tr.answer}}{{tr.sep}}{{tr.groundedIn}} {{fmt(qaAnswer.citations?.length||0)}} {{noun('sources',qaAnswer.citations?.length||0)}}<span v-if="qaAnswer.online" class="ms-2 text-gold"
                     >+ {{tr.tafsirIbnKathir}}</span
@@ -283,7 +283,7 @@
 
           <template v-else-if="mode==='analytics' && analytics">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div class="rounded-2xl border border-line bg-surface px-3 py-2 text-center" v-for="t in analyticsTiles" :key="t.label">
+              <div class="tile rounded-2xl border border-line bg-surface px-3 py-2 text-center" v-for="t in analyticsTiles" :key="t.label">
                 <div class="font-display text-3xl font-bold text-gold">{{fmt(t.value)}}</div>
                 <div class="text-xs text-ink-3">{{tr[t.label]}}</div>
               </div>
@@ -315,7 +315,7 @@
             <div v-if="!browse">
               <div v-if="wirdStarts.length" class="mb-3">
                 <div :class="sectionLabel" class="mb-2">{{tr.dailyPortion}}</div>
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3">
+                <div class="tile flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3">
                   <div class="flex items-baseline gap-x-3 flex-wrap">
                     <select :class="inlineSelect" class="font-display text-2xl font-bold text-gold" :value="wirdAt" @change="setWirdPortion($event.target.value)" :aria-label="tr.currentPortion">
                       <option v-for="(p,k) in wirdStarts" :key="p" :value="k">{{portionName(k)}}</option>
@@ -512,7 +512,7 @@
           return { ...ctx, STUDY, key, panel, studyOpen, openStudy, shareOpen, toggleShare, words, reciting, bookmark };
         },
         template: `
-      <div class="@container rounded-2xl border bg-surface px-4 py-3 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
+      <div class="tile @container rounded-2xl border bg-surface px-4 py-3 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
         <div class="flex flex-wrap items-center gap-x-2 mb-1">
           <button type="button" class="text-sm font-semibold text-gold text-start hover:underline" v-if="key" @click="openVerse(key)"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{key}}</button>
           <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{tr[v.collection]}}</span> {{v.hadith_number}}</span>

@@ -103,3 +103,23 @@
 html {
   touch-action: pan-x pan-y;
 }
+@layer base {
+  a[href],
+  button,
+  summary {
+    border-radius: 0.25rem;
+  }
+}
+@media (hover: hover) {
+  :is(a[href], button:not(:disabled), summary, [role="button"]:not([aria-disabled="true"]), [role="option"], label:has(:is([type="checkbox"], [type="radio"]):not(:disabled))):hover {
+    box-shadow:
+      0 0 0 2px var(--color-gold),
+      inset 0 0 0 100vmax color-mix(in srgb, var(--color-gold) 14%, transparent);
+  }
+  :is(.tile, select:not(:disabled), textarea:not(:disabled), input:not(:disabled, [type="checkbox"], [type="radio"], [type="range"])):hover {
+    box-shadow: 0 0 0 2px var(--color-gold);
+  }
+  tbody > tr:hover > * {
+    background-image: linear-gradient(color-mix(in srgb, var(--color-gold) 14%, transparent) 0 100%);
+  }
+}

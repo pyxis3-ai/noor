@@ -164,8 +164,7 @@
       .btn.primary:hover {
         filter: brightness(1.07);
       }
-      .btn.ghost,
-      .donate.month {
+      .btn.ghost {
         border: 1px solid var(--line);
         color: var(--text);
         background: var(--panel);
@@ -471,8 +470,7 @@
             <h2>Free, open, and ad-free.</h2>
             <p class="sub">Noor has no tracking and no ads. If it's useful to you, you can support continued development - pay what you like, once or monthly.</p>
             <div class="donate-row">
-              <a class="donate once" href="https://donate.stripe.com/3cI6oI7Gh1PG0eV8MJ5kk00">☕ Donate once</a>
-              <a class="donate month" href="https://buy.stripe.com/00wbJ2f8J51S9Pv1kh5kk01">💜 Sponsor monthly</a>
+              <a class="donate once" href="https://oss.pyxis3.ai/#support">☕ Support Noor</a>
             </div>
           </div>
         </div>
@@ -484,7 +482,7 @@
         <nav aria-label="Footer">
           <a href="https://app.noor.pyxis3.ai">Launch</a>
           <a href="https://github.com/pyxis3-ai/noor">Source</a>
-          <a href="https://donate.stripe.com/3cI6oI7Gh1PG0eV8MJ5kk00">Donate</a>
+          <a href="https://oss.pyxis3.ai/#support">Donate</a>
           <a href="https://pyxis3.ai">PYXIS3</a>
         </nav>
       </div>
@@ -497,7 +495,7 @@
         const query = new URLSearchParams(location.search);
         const cid = query.get("cid") || "";
         const utm = Object.entries(Object.fromEntries([...query].filter(([key]) => key.startsWith("utm_"))));
-        const KINDS = { launch: /app\.noor/i, sponsor: /buy\.stripe/i, donate: /donate\.stripe/i, github: /github\.com/i, nav: /^#/, pyxis3: /pyxis3\.ai/i };
+        const KINDS = { launch: /app\.noor/i, donate: /oss\.pyxis3\.ai\/#support/i, github: /github\.com/i, nav: /^#/, pyxis3: /pyxis3\.ai/i };
         function track(name) {
           try {
             navigator.sendBeacon("/api/event", new Blob([JSON.stringify({ host, name, value: 0, cid })], { type: "application/json" }));
@@ -515,7 +513,7 @@
             const href = e.target.closest?.("a")?.getAttribute("href");
             const kind = Object.keys(KINDS).find((name) => KINDS[name].test(href));
             if (kind) track(kind);
-            if (["launch", "sponsor", "donate"].includes(kind)) new Image().src = `/api/conv?host=${host}&label=${kind}&value=0&cid=${cid}`;
+            if (["launch", "donate"].includes(kind)) new Image().src = `/api/conv?host=${host}&label=${kind}&value=0&cid=${cid}`;
           },
           true,
         );

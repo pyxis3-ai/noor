@@ -515,7 +515,7 @@
       <div class="@container rounded-2xl border bg-surface px-4 py-3 transition-colors" :class="key&&nowKey===key?'border-gold/50 ring-1 ring-gold/30':'border-line'" :data-verse="key">
         <div class="flex flex-wrap items-center gap-x-2 mb-1">
           <button type="button" class="text-sm font-semibold text-gold text-start hover:underline" v-if="key" @click="openVerse(key)"><span class="text-ink-3 font-normal me-1" v-if="surahName(v.surah)">{{surahName(v.surah)}}</span>{{key}}</button>
-          <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{tr[v.collection]}}</span> #{{v.hadith_number}}</span>
+          <span class="text-sm font-semibold text-gold" v-else-if="v.collection"><span class="text-ink-2">{{tr[v.collection]}}</span> {{v.hadith_number}}</span>
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score" :title="tr.relevance" :aria-label="tr.relevance+' '+pct(v.score)">{{pct(v.score)}}</span>
           <div class="flex gap-1 ms-auto" v-if="key||v.collection">
             <button :class="ghostBtn()" v-if="key" @click="playAudio(v)" :title="playingVerse===key?tr.pause:tr.listen" :aria-label="playingVerse===key?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path :d="playingVerse===key?ICONS.pause:ICONS.play"/></svg></button>
@@ -612,7 +612,7 @@
           watch(lang, applyLang);
           const ar = computed(() => lang.value === "ar");
           const STR = {
-            tagline: ["The Qur’an & Hadith, by meaning and by word", "القرآن والحديث، بالمعنى وباللفظ"],
+            tagline: ["Search the Qur’an & Hadith", "ابحث في القرآن والحديث"],
             verses: [
               { one: "verse", other: "verses" },
               { one: "آية", two: "آيتان", few: "آيات", many: "آية", other: "آية" },
@@ -1324,7 +1324,7 @@
             if (found) bookmarkCards.value = { ...bookmarkCards.value, ...Object.fromEntries(missing.map((ref) => [ref, found[ref] || false])) };
           });
 
-          const refLabel = (r) => (r.surah ? verseLabel(verseKey(r)) : `${tr.value[r.collection]} #${r.hadith_number}`);
+          const refLabel = (r) => (r.surah ? verseLabel(verseKey(r)) : `${tr.value[r.collection]} ${r.hadith_number}`);
           const shareQuery = (r) => refQuery(r.surah ? "quran" : "hadith", bookmarkRef(r));
           const shareUrl = (r) => `${location.origin}/${shareQuery(r)}`;
           const pictureUrl = (r) => `${API}/picture.png${shareQuery(r)}&lang=${lang.value}&theme=${theme.value}`;

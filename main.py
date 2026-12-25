@@ -565,7 +565,7 @@ def _shared(state, quran, hadith, lang="en"):
         name = _data_file("chapters.json")[verse["surah"] - 1][lang]
         return f"{name} {verse['surah']}:{verse['ayah']}", verse["text"], verse["translation"]
     if found := _hadith_by_ref(state, hadith.strip()):
-        return f"{HADITH_COLLECTIONS[found['reference'].split()[0]][lang]} #{found['hadith_number']}", found["text"], found["translation"]
+        return f"{HADITH_COLLECTIONS[found['reference'].split()[0]][lang]} {found['hadith_number']}", found["text"], found["translation"]
     return None
 
 @app.get("/api/preview", response_class=HTMLResponse)

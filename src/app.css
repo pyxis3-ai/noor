@@ -93,6 +93,13 @@
   --color-line-2: #ffffff26;
 }
 
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 html {
   touch-action: pan-x pan-y;
 }

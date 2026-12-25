@@ -563,12 +563,13 @@ def _verse_by_ref(state, q):
     return None if row.empty else _verse_records(row)[0]
 
 def _hadith_by_ref(state, q):
-    ref = re.match(r"^(?:sahih\s+)?(bukhari|muslim)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
+    ref = re.match(r"^(?:sahih\s+|صحيح\s+)?(bukhari|muslim|البخاري|مسلم)[:#\s]+(\d+(?:\.\d+)?)$", q, re.IGNORECASE)
     if not ref or not state.hadith_ready:
         return None
+    name = next(n for n, names in HADITH_COLLECTIONS.items() if ref.group(1).lower() == n.lower() or ref.group(1) in names["ar"])
     row = state.db.execute(
         f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
-        [f"{ref.group(1).capitalize()} {ref.group(2)}"],
+        [f"{name} {ref.group(2)}"],
     ).fetchone()
     return dict(zip(HADITH_COLS, row)) if row else None
 
@@ -845,12 +846,11 @@ def _theme_clusters(s):
     from sklearn.cluster import KMeans
     from sklearn.feature_extraction.text import TfidfVectorizer
 
-    sample = s.df_verses.sample(n=min(400, len(s.df_verses)), random_state=42)
-    embeddings = np.asarray(s.model.encode(["passage: " + e for e in sample[COL_EN]], batch_size=32), dtype=np.float32)
-    labels = KMeans(n_clusters=15, random_state=42, n_init=10).fit_predict(embeddings)
+    stored = s.db.execute(f"SELECT embedding FROM {QURAN_EN[0]} ORDER BY rowid").fetchall()
+    labels = KMeans(n_clusters=15, random_state=42, n_init=10).fit_predict(np.frombuffer(b"".join(e for e, in stored), dtype=np.float32).reshape(-1, EMBED_DIM))
     themes = {}
     for cid in np.unique(labels):
-        members = sample[labels == cid]
+        members = s.df_verses[labels == cid]
         vec = TfidfVectorizer(stop_words="english")
         weights = np.asarray(vec.fit_transform(members[COL_EN]).sum(axis=0)).ravel()
         keywords = vec.get_feature_names_out()[np.argsort(-weights)[:5]]

@@ -108,7 +108,7 @@
             <seg-group class="max-sm:flex-1 min-w-0" :items="named(intents)" :model-value="mode" @update:model-value="go"></seg-group>
             <button
               class="flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors shrink-0"
-              :class="exploring?'bg-gold/10 text-gold border-gold/40':'text-ink-3 border-line bg-surface-2 hover:text-gold hover:border-gold/40'"
+              :class="exploring?'bg-gold/10 text-gold border-gold/40 hover:bg-gold/20':'text-ink-3 border-line bg-surface-2 hover:text-gold hover:border-gold/40'"
               @click="toggleExplore"
               :title="tr.explore"
               :aria-pressed="exploring"
@@ -147,7 +147,7 @@
             />
             <button
               class="w-10 h-10 rounded-xl grid place-items-center border border-line transition-colors"
-              :class="recording?'bg-danger border-transparent animate-pulse':'bg-surface-2 hover:border-gold/40'"
+              :class="recording?'bg-danger border-transparent animate-pulse hover:opacity-90':'bg-surface-2 hover:border-gold/40'"
               @click="toggleMic"
               :title="recording?tr.stopRec:tr.voice"
               :aria-label="recording?tr.stopRec:tr.voice"
@@ -159,7 +159,7 @@
               </svg>
             </button>
             <button
-              class="w-10 h-10 rounded-xl grid place-items-center bg-gold shadow-md hover:scale-105 active:scale-95 transition-transform disabled:opacity-60"
+              class="w-10 h-10 rounded-xl grid place-items-center bg-gold shadow-md hover:opacity-90 active:scale-95 transition disabled:opacity-60"
               @click="search"
               :disabled="loading"
               :title="tr.search"
@@ -519,9 +519,9 @@
           <span class="text-2xs px-2 py-0.5 rounded-full font-semibold" :class="scoreClass(v.score)" v-if="v.score" :title="tr.relevance" :aria-label="tr.relevance+' '+pct(v.score)">{{pct(v.score)}}</span>
           <div class="flex gap-1 ms-auto" v-if="key||v.collection">
             <button :class="ghostBtn()" v-if="key" @click="playAudio(v)" :title="playingVerse===key?tr.pause:tr.listen" :aria-label="playingVerse===key?tr.pause:tr.listen"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path :d="playingVerse===key?ICONS.pause:ICONS.play"/></svg></button>
-            <button class="flex items-center gap-1.5 px-2 @md:px-3 py-2 rounded-lg text-xs font-semibold transition-colors" v-if="key" :class="studyOpen?'bg-gold/10 text-gold':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :title="tr.study" :aria-expanded="studyOpen" @click="openStudy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> <span class="@max-md:sr-only">{{tr.study}}</span></button>
+            <button class="flex items-center gap-1.5 px-2 @md:px-3 py-2 rounded-lg text-xs font-semibold transition-colors" v-if="key" :class="studyOpen?'bg-gold/10 text-gold hover:bg-gold/20':'text-ink-3 hover:bg-surface-2 hover:text-ink'" :title="tr.study" :aria-expanded="studyOpen" @click="openStudy"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 4.5A2.5 2.5 0 014.5 2H11v17.5a1.5 1.5 0 00-1.5-1.5H2zM22 4.5A2.5 2.5 0 0019.5 2H13v17.5a1.5 1.5 0 011.5-1.5H22z"/></svg> <span class="@max-md:sr-only">{{tr.study}}</span></button>
             <button :class="ghostBtn(bookmark)" @click="toggleBookmark(v)" :title="tr.save" :aria-label="tr.save" :aria-pressed="!!bookmark"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><path :d="ICONS.bookmark"/></svg></button>
-            <button :class="ghostBtn(shareOpen,'bg-gold/10 text-gold')" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share" :aria-label="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+            <button :class="ghostBtn(shareOpen,'bg-gold/10 text-gold hover:bg-gold/20')" :aria-expanded="shareOpen" @click="toggleShare" :title="tr.share" :aria-label="tr.share"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current fill-none stroke-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
           </div>
         </div>
         <div dir="rtl" :class="v.text&&v.translation&&'grid items-baseline gap-x-8 @3xl:grid-cols-2'">
@@ -542,7 +542,7 @@
         </div>
         <div class="flex flex-wrap gap-3 mt-3 pt-3 border-t border-line" v-if="studyOpen && key">
           <div class="flex flex-wrap gap-1.5 w-full">
-            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" v-for="p in STUDY" :key="p.id" :aria-pressed="panel(p)!==undefined" :class="panel(p)!==undefined?'bg-gold/10 text-gold border-gold/40':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="togglePanel(p,key)">{{tr[p.chip||p.label]}}</button>
+            <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" v-for="p in STUDY" :key="p.id" :aria-pressed="panel(p)!==undefined" :class="panel(p)!==undefined?'bg-gold/10 text-gold border-gold/40 hover:bg-gold/20':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="togglePanel(p,key)">{{tr[p.chip||p.label]}}</button>
           </div>
           <template v-for="p in STUDY" :key="p.id">
             <div class="grow p-3 bg-gold/10 border border-gold/30 rounded-xl" :class="p.id==='words'?'basis-full':'basis-72 @3xl:max-h-96 @3xl:overflow-y-auto'" v-if="panel(p)!==undefined">
@@ -808,10 +808,10 @@
           const fmt = (n) => Number(n || 0).toLocaleString(`${lang.value}-u-nu-latn`);
           const pluralRules = computed(() => new Intl.PluralRules(lang.value));
           const noun = (key, n) => tr.value[key][pluralRules.value.select(n)] || tr.value[key].other;
-          const seg = (on) => (on ? "bg-surface text-gold shadow-sm font-semibold" : "text-ink-3 font-medium hover:text-ink-2");
-          const secondaryBtn = "px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold transition-colors";
+          const seg = (on) => (on ? "bg-surface text-gold shadow-sm font-semibold hover:text-ink" : "text-ink-3 font-medium hover:text-ink-2");
+          const secondaryBtn = "px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold hover:bg-bg-deep transition-colors";
           const sectionLabel = "text-2xs text-ink-3 font-semibold mx-0.5";
-          const ghostBtn = (on, active = "text-gold") => ["p-2 rounded-lg transition-colors", on ? active : "text-ink-3 hover:bg-surface-2 hover:text-ink"];
+          const ghostBtn = (on, active = "text-gold hover:bg-surface-2") => ["p-2 rounded-lg transition-colors", on ? active : "text-ink-3 hover:bg-surface-2 hover:text-ink"];
           const iconBtn = "relative w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors";
           const spinner = "w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0";
           const inlineSelect = "field-sizing-content max-w-full bg-transparent cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-gold/40";

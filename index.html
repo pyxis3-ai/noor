@@ -120,7 +120,7 @@
               <span class="max-sm:hidden">{{tr.explore}}</span>
             </button>
           </div>
-          <seg-group v-if="exploring" :items="named(explores)" :model-value="mode" @update:model-value="go"></seg-group>
+          <seg-group v-if="exploring" :items="named(explores)" :model-value="mode==='browse'?browseTab:mode" @update:model-value="openExplore"></seg-group>
           <div
             v-else
             class="flex-1 basis-128 min-w-0 flex max-sm:flex-wrap max-sm:pt-2 items-center gap-1.5 bg-surface border border-line rounded-2xl px-2 focus-within:border-gold/50 focus-within:ring-4 focus-within:ring-gold/10 transition-colors"
@@ -142,11 +142,11 @@
               :dir="fieldDir(query)"
               @keydown.enter="search"
               @keydown.escape="query=''"
-              class="flex-1 min-w-0 px-1 py-2.5 text-base text-start bg-transparent outline-none placeholder:text-ink-3"
-              :class="isArabic(query)&&'font-ar text-lg'"
+              class="flex-1 min-w-0 px-1 py-2.5 sm:py-2 text-base sm:text-sm text-start bg-transparent outline-none placeholder:text-ink-3"
+              :class="isArabic(query)&&'font-ar text-lg sm:text-base'"
             />
             <button
-              class="w-10 h-10 rounded-xl grid place-items-center border border-line transition-colors"
+              class="w-10 h-10 sm:w-8 sm:h-8 rounded-xl grid place-items-center border border-line transition-colors"
               :class="recording?'bg-danger border-transparent animate-pulse hover:opacity-90':'bg-surface-2 hover:border-gold/40'"
               @click="toggleMic"
               :title="recording?tr.stopRec:tr.voice"
@@ -159,7 +159,7 @@
               </svg>
             </button>
             <button
-              class="w-10 h-10 rounded-xl grid place-items-center bg-gold shadow-md hover:opacity-90 active:scale-95 transition disabled:opacity-60"
+              class="w-10 h-10 sm:w-8 sm:h-8 rounded-xl grid place-items-center bg-gold shadow-md hover:opacity-90 active:scale-95 transition disabled:opacity-60"
               @click="search"
               :disabled="loading"
               :title="tr.search"
@@ -338,8 +338,7 @@
                   </div>
                 </div>
               </div>
-              <seg-group class="w-fit mb-3" :items="[{id:'surah',label:tr.surahs},{id:'juz',label:tr.juz}]" v-model="browseTab"></seg-group>
-              <div class="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+              <div class="grid sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2" :class="browseTab==='surah'?'grid-cols-3':'grid-cols-2'">
                 <button
                   type="button"
                   class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-start hover:border-gold/40 transition-colors"
@@ -434,7 +433,7 @@
         role="status"
         aria-live="polite"
         class="fixed left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-ink text-bg text-sm font-medium shadow-lg transition-all duration-300 z-50"
-        :class="[toast?'opacity-100 translate-y-0':'opacity-0 translate-y-4 pointer-events-none',nowPlaying?'bottom-20':'bottom-6']"
+        :class="[toastOn?'opacity-100 translate-y-0':'opacity-0 translate-y-4 pointer-events-none',nowPlaying?'bottom-20':'bottom-6']"
       >
         {{tr[toast]}}
       </div>
@@ -473,8 +472,8 @@
         emits: ["update:modelValue"],
         setup: () => ({ seg: inject("ctx").seg }),
         template: `
-  <div class="flex bg-surface-2 border border-line rounded-full overflow-x-auto" :class="small?'gap-0.5 p-0.5':'gap-0.5 p-1 sm:gap-1 sm:p-1.5'">
-    <button class="grow rounded-full text-xs whitespace-nowrap transition-colors" :class="[small?'px-3 py-1.5':'px-2.5 sm:px-4 py-2',seg(modelValue===i.id)]" :aria-pressed="modelValue===i.id" v-for="i in items" :key="i.id" @click="$emit('update:modelValue',i.id)">{{i.label}}</button>
+  <div class="flex bg-surface-2 border border-line rounded-full overflow-x-auto" :class="small?'gap-0.5 p-0.5':'gap-0.5 p-1'">
+    <button class="grow rounded-full text-xs whitespace-nowrap transition-colors" :class="[small?'px-3 py-1.5':'px-2.5 sm:px-4 py-2 sm:py-1.5',seg(modelValue===i.id)]" :aria-pressed="modelValue===i.id" v-for="i in items" :key="i.id" @click="$emit('update:modelValue',i.id)">{{i.label}}</button>
   </div>`,
       };
 
@@ -545,7 +544,7 @@
             <button class="px-3.5 py-1.5 rounded-full text-2xs font-medium border transition-colors" v-for="p in STUDY" :key="p.id" :aria-pressed="panel(p)!==undefined" :class="panel(p)!==undefined?'bg-gold/10 text-gold border-gold/40 hover:bg-gold/20':'text-ink-3 bg-surface-2 border-line hover:text-ink hover:border-gold/40'" @click="togglePanel(p,key)">{{tr[p.chip||p.label]}}</button>
           </div>
           <template v-for="p in STUDY" :key="p.id">
-            <div class="grow p-3 bg-gold/10 border border-gold/30 rounded-xl" :class="p.id==='words'?'basis-full':'basis-72 @3xl:max-h-96 @3xl:overflow-y-auto'" v-if="panel(p)!==undefined">
+            <div class="grow p-3 bg-gold/10 border border-gold/30 rounded-xl" :class="p.id==='words'?'basis-full':'basis-72 max-h-96 overflow-y-auto'" v-if="panel(p)!==undefined">
               <div class="font-ui text-2xs text-gold mb-2">{{tr[p.label]}}</div>
               <div v-if="!panel(p)" class="flex justify-center py-2 text-gold"><span :class="spinner"></span></div>
               <div v-else-if="p.id==='words'" class="flex flex-wrap gap-1.5" dir="rtl"><button type="button" class="flex flex-col items-center border rounded-lg px-2.5 py-1.5 min-w-11 transition-colors" :class="wi+1===reciting?'bg-gold/20 border-gold':'bg-surface border-gold/30 hover:border-gold'" @click="playWord(v,wi+1)" v-for="(w,wi) in panel(p)" :key="wi"><span class="font-ar text-xl leading-normal text-ink" lang="ar">{{w.ar}}</span><span class="text-2xs text-ink-3 mt-0.5" dir="ltr" lang="en">{{w.en}}</span></button></div>
@@ -572,6 +571,7 @@
           const themes = ref(null);
           const stats = ref(null);
           const toast = ref("");
+          const toastOn = ref(false);
           const searched = ref(false);
           const searchInput = ref(null);
           const recording = ref(false);
@@ -768,14 +768,14 @@
             { id: "count", label: "Count", labelAr: "عدّ كلمة", placeholder: "Count a word…", placeholderAr: "أحصِ كلمة…" },
           ];
           const explores = [
-            { id: "browse", label: "Browse", labelAr: "تصفّح" },
+            { id: "surah", label: "Surahs", labelAr: "السور" },
+            { id: "juz", label: "Juz", labelAr: "الأجزاء" },
             { id: "themes", label: "Themes", labelAr: "المواضيع" },
             { id: "analytics", label: "Analytics", labelAr: "إحصاءات" },
           ];
-          const modeById = Object.fromEntries([...intents, ...explores].map((m) => [m.id, m]));
           const source = ref("quran");
-          const exploring = computed(() => explores.some((e) => e.id === mode.value));
-          const currentMode = computed(() => modeById[mode.value]);
+          const exploring = computed(() => ["browse", "themes", "analytics"].includes(mode.value));
+          const currentMode = computed(() => intents.find((m) => m.id === mode.value));
 
           const suggestions = [
             { label: "Mercy", labelAr: "الرحمة", q: "mercy" },
@@ -810,9 +810,9 @@
           const noun = (key, n) => tr.value[key][pluralRules.value.select(n)] || tr.value[key].other;
           const seg = (on) => (on ? "bg-surface text-gold shadow-sm font-semibold hover:text-ink" : "text-ink-3 font-medium hover:text-ink-2");
           const secondaryBtn = "px-4 py-2 rounded-lg bg-surface-2 text-ink-2 text-xs font-semibold hover:text-gold hover:bg-bg-deep transition-colors";
-          const sectionLabel = "text-2xs text-ink-3 font-semibold mx-0.5";
+          const sectionLabel = "text-xs text-ink-3 font-semibold mx-0.5";
           const ghostBtn = (on, active = "text-gold hover:bg-surface-2") => ["p-2 rounded-lg transition-colors", on ? active : "text-ink-3 hover:bg-surface-2 hover:text-ink"];
-          const iconBtn = "relative w-10 h-10 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors";
+          const iconBtn = "relative w-10 h-10 sm:w-9 sm:h-9 rounded-full grid place-items-center border border-line text-ink-2 hover:text-gold hover:border-gold/40 transition-colors";
           const spinner = "w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0";
           const inlineSelect = "field-sizing-content max-w-full bg-transparent cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-gold/40";
           const scoreClass = (s) => (s > 0.75 ? "bg-emerald/10 text-emerald" : s > 0.5 ? "bg-gold/10 text-gold" : "bg-surface-2 text-ink-3");
@@ -1019,7 +1019,8 @@
             return b && b.kind !== "wird" && b.n < (b.kind === "juz" ? 30 : 114) ? { kind: b.kind, n: b.n + 1 } : null;
           });
           async function openBrowse(b, focus) {
-            if (mode.value !== "browse") switchMode(modeById.browse);
+            if (mode.value !== "browse") switchMode("browse");
+            if (b.kind !== "wird") browseTab.value = b.kind;
             browse.value = { ...b, verses: [] };
             await load(async () => {
               const verses = await fetchVerses(b);
@@ -1171,27 +1172,32 @@
             countResult.value = null;
             themes.value = null;
           }
-          function switchMode(m) {
+          function switchMode(id) {
             history.replaceState(null, "", "/");
-            mode.value = m.id;
+            mode.value = id;
             searched.value = false;
             clearResults();
             pageRequest++;
             loading.value = false;
             error.value = errorDetail.value = "";
-            if (m.id === "themes") loadThemes();
-            else if (m.id === "analytics") loadAnalytics();
-            else if (m.id === "browse") browse.value = null;
+            if (id === "themes") loadThemes();
+            else if (id === "analytics") loadAnalytics();
+            else if (id === "browse") browse.value = null;
             else nextTick(() => searchInput.value?.focus());
           }
           function go(id, ask) {
-            switchMode(modeById[id]);
+            switchMode(id);
             if (!ask) return;
             query.value = ask.query;
             source.value = ask.source || "quran";
             search();
           }
-          const toggleExplore = () => switchMode(exploring.value ? intents[0] : explores[0]);
+          function openExplore(id) {
+            const tab = ["surah", "juz"].includes(id);
+            if (tab) browseTab.value = id;
+            switchMode(tab ? "browse" : id);
+          }
+          const toggleExplore = () => switchMode(exploring.value ? "search" : "browse");
           const named = (list) => list.map((m) => ({ id: m.id, label: ar.value ? m.labelAr : m.label }));
 
           const MAX_RECORDING_BYTES = 2_025_000;
@@ -1250,17 +1256,17 @@
             }
           }
           function search() {
-            const q = query.value.trim();
+            const q = query.value.trim().replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660);
             if (!q) return;
             const m = mode.value;
+            clearResults();
             const ref = q.match(/^(\d+)[:\s]+(\d+)$/);
             if (ref && m === "search" && source.value === "quran")
-              return loadMeta().then(
-                () => (verseIndex.value.has(`${ref[1]}:${ref[2]}`) ? openVerse(`${ref[1]}:${ref[2]}`) : (searched.value = true)),
-                (e) => (error.value = e.message),
-              );
+              return load(async () => {
+                await loadMeta();
+                return () => (verseIndex.value.has(`${ref[1]}:${ref[2]}`) ? openVerse(`${ref[1]}:${ref[2]}`) : (searched.value = true));
+              });
             history.replaceState(null, "", "/");
-            clearResults();
             searched.value = true;
             const requests = {
               search: () =>
@@ -1275,6 +1281,8 @@
                 return () => {
                   error.value = "indexing";
                   errorDetail.value = data.progress;
+                  const at = pageRequest;
+                  setTimeout(() => at === pageRequest && search(), 5000);
                 };
               return () => (m === "search" ? (results.value = data.results || []) : m === "count" ? (countResult.value = data) : (qaAnswer.value = data));
             });
@@ -1435,8 +1443,9 @@
           let toastTimer;
           function showToast(key) {
             toast.value = key;
+            toastOn.value = true;
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => (toast.value = ""), 2000);
+            toastTimer = setTimeout(() => (toastOn.value = false), 2000);
           }
 
           async function loadStats() {
@@ -1508,6 +1517,7 @@
             themes,
             stats,
             toast,
+            toastOn,
             searched,
             chips,
             searchInput,
@@ -1552,6 +1562,7 @@
             mdLite,
             distPct,
             toggleExplore,
+            openExplore,
             search,
             browseTab,
             toggleMic,

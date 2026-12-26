@@ -175,18 +175,21 @@ REFLECT_SYSTEM = QA_SYSTEM + (
 def serialize_f32(vector):
     return np.asarray(vector, dtype=np.float32).tobytes()
 
+def _count(db, collection):
+    return db.rows(f"SELECT COUNT(*) FROM {collection[0]}")[0][0]
+
 def _nearest(db, vec_table, query_emb, limit, among=None):
     chosen = f" AND rowid IN ({','.join('?' * len(among))})" if among is not None else ""
     return dict(
-        db.execute(
+        db.rows(
             f"SELECT rowid, distance FROM {vec_table} WHERE embedding MATCH ? AND k = ?{chosen} ORDER BY distance",
             [serialize_f32(query_emb), limit, *(among or [])],
-        ).fetchall()
+        )
     )
 
 def _records(db, collection, distances):
     _, meta_table, id_col, columns = collection
-    rows = db.execute(f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(distances))})", [*distances])
+    rows = db.rows(f"SELECT {id_col},{','.join(columns)} FROM {meta_table} WHERE {id_col} IN ({','.join('?' * len(distances))})", [*distances])
     meta = {rowid: values for rowid, *values in rows}
     return [dict(zip(columns, meta[rowid]), score=max(0.0, 1.0 - distance)) for rowid, distance in distances.items()]
 
@@ -208,7 +211,7 @@ def _hybrid_search(s, q, limit, english, arabic, within=None):
             scores[rowid] += weight / (FUSION_K + rank + 1)
     if worded:
         distances |= dict(
-            s.db.execute(
+            s.db.rows(
                 f"SELECT rowid, vec_distance_cosine(embedding, ?) FROM {vec_table} WHERE rowid IN ({','.join('?' * len(worded))})",
                 [serialize_f32(query_emb), *worded],
             )
@@ -235,10 +238,19 @@ class TranscribeQuery(BaseModel):
     audio: str = Field(..., max_length=2_700_000)
     content_type: str = Field("audio/webm", max_length=80, pattern=r"^[\w.+-]+/[\w.+-]+$")
 
+class Database(sqlite3.Connection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.turn = threading.Lock()
+
+    def rows(self, sql, params=()):
+        with self.turn:
+            return self.execute(sql, params).fetchall()
+
 def _connect():
     import sqlite_vec
 
-    db = sqlite3.connect(DB_PATH, check_same_thread=False)
+    db = sqlite3.connect(DB_PATH, check_same_thread=False, factory=Database)
     db.enable_load_extension(True)
     sqlite_vec.load(db)
     db.enable_load_extension(False)
@@ -297,7 +309,7 @@ def _index_quran(state, stop, build=True):
     db = state.db
     total = len(state.df_verses)
     _rebuild_on_change(db, "quran_index_version", QURAN_INDEX_VERSION, (QURAN_EN[0], QURAN_AR[0]), "DELETE FROM quran_metadata")
-    start = db.execute(f"SELECT COUNT(*) FROM {QURAN_EN[0]}").fetchone()[0]
+    start = _count(db, QURAN_EN)
     if start >= total:
         state.quran_ready = True
         return
@@ -343,7 +355,7 @@ def _download_hadith(stop):
             delay = min(delay * 2, 1800)
 
 def _open_hadith(state):
-    ids, arabic, english = zip(*state.db.execute("SELECT hadith_id, text, translation FROM hadith_metadata"))
+    ids, arabic, english = zip(*state.db.rows("SELECT hadith_id, text, translation FROM hadith_metadata"))
     state.keywords[HADITH[1], True] = _keyword_index(ids, [t + t.partition('"')[2] * QUOTE_WEIGHT for t in arabic])
     state.keywords[HADITH[1], False] = _keyword_index(ids, english)
     state.hadith_ready = True
@@ -352,7 +364,7 @@ def _index_hadith(state, stop, build=True):
     db = state.db
     _rebuild_on_change(db, "hadith_index_version", HADITH_INDEX_VERSION, (HADITH[0],), "DELETE FROM meta WHERE key='hadith_total'")
     target = db.execute("SELECT value FROM meta WHERE key='hadith_total'").fetchone()
-    count = db.execute(f"SELECT COUNT(*) FROM {HADITH[0]}").fetchone()[0]
+    count = _count(db, HADITH)
     if target and count >= int(target[0]):
         _open_hadith(state)
         return
@@ -551,8 +563,8 @@ async def health(request: Request):
 def stats(request: Request):
     s = request.app.state
     return _health(s) | {
-        "indexed_verses": s.db.execute(f"SELECT COUNT(*) FROM {QURAN_EN[0]}").fetchone()[0],
-        "total_hadiths": s.db.execute(f"SELECT COUNT(*) FROM {HADITH[0]}").fetchone()[0],
+        "indexed_verses": _count(s.db, QURAN_EN),
+        "total_hadiths": _count(s.db, HADITH),
     }
 
 def _verse_by_ref(state, q):
@@ -569,11 +581,11 @@ def _hadith_by_ref(state, q):
     if not ref or not state.hadith_ready:
         return None
     name = next(n for n, names in HADITH_COLLECTIONS.items() if ref.group(1).lower() == n.lower() or ref.group(1) in names["ar"])
-    row = state.db.execute(
+    found = state.db.rows(
         f"SELECT {','.join(HADITH_COLS)} FROM hadith_metadata WHERE reference=?",
         [f"{name} {ref.group(2)}"],
-    ).fetchone()
-    return dict(zip(HADITH_COLS, row)) if row else None
+    )
+    return dict(zip(HADITH_COLS, found[0])) if found else None
 
 def _shared(state, quran, hadith, lang="en"):
     if verse := _verse_by_ref(state, quran.strip()):
@@ -758,11 +770,11 @@ def related(surah: int, ayah: int, request: Request, limit: Annotated[int, Query
     s = request.app.state
     if not s.quran_ready:
         return _indexing(s)
-    row = s.db.execute(
+    [(embedding,)] = s.db.rows(
         f"SELECT embedding FROM {QURAN_EN[0]} WHERE rowid=(SELECT verse_id FROM quran_metadata WHERE surah=? AND ayah=?)",
         [surah, ayah],
-    ).fetchone()
-    hits = _records(s.db, QURAN_EN, _nearest(s.db, QURAN_EN[0], np.frombuffer(row[0], dtype=np.float32), limit + 1))
+    )
+    hits = _records(s.db, QURAN_EN, _nearest(s.db, QURAN_EN[0], np.frombuffer(embedding, dtype=np.float32), limit + 1))
     return {"results": [h for h in hits if (h["surah"], h["ayah"]) != (surah, ayah)][:limit]}
 
 @lru_cache(maxsize=1024)
@@ -848,7 +860,7 @@ def _theme_clusters(s):
     from sklearn.cluster import KMeans
     from sklearn.feature_extraction.text import TfidfVectorizer
 
-    stored = s.db.execute(f"SELECT embedding FROM {QURAN_EN[0]} ORDER BY rowid").fetchall()
+    stored = s.db.rows(f"SELECT embedding FROM {QURAN_EN[0]} ORDER BY rowid")
     labels = KMeans(n_clusters=15, random_state=42).fit_predict(np.frombuffer(b"".join(e for e, in stored), dtype=np.float32).reshape(-1, EMBED_DIM))
     themes = {}
     for cid in np.unique(labels):
@@ -859,11 +871,20 @@ def _theme_clusters(s):
         themes[int(cid)] = {"keywords": keywords.tolist(), "size": len(members)}
     return themes
 
+CLOUD_COLORS = ("#a67c2e", "#2f8f6b", "#8a7f6d")
+
 def _analytics(s):
     from wordcloud import WordCloud
 
     df = s.df_verses
-    cloud = WordCloud(width=800, height=400, background_color="white", colormap="viridis", max_words=100)
+    cloud = WordCloud(
+        width=800,
+        height=400,
+        mode="RGBA",
+        background_color=None,
+        color_func=lambda *_, random_state, **__: random_state.choice(CLOUD_COLORS),
+        max_words=100,
+    )
     buf = io.BytesIO()
     cloud.generate(" ".join(df[COL_EN])).to_image().save(buf, format="PNG")
     return {

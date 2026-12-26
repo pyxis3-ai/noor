@@ -78,6 +78,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --color-bg: #14120c;
   --color-bg-deep: #0d0b07;
   --color-surface: #1d1a12;
@@ -100,6 +101,9 @@
   }
 }
 
+.font-display {
+  font-variant-numeric: lining-nums;
+}
 html {
   touch-action: pan-x pan-y;
 }
